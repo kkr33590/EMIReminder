@@ -1,0 +1,32 @@
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: if [ -f EMIReminder.zip ]; then unzip -n EMIReminder.zip; fi
+      - name: Create app icon
+        run: |
+          D=Sources/Assets.xcassets/AppIcon.appiconset
+          mkdir -p $D
+          cp Resources/AppIcon.png $D/
+          echo '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $D/Contents.json
+      - name: Generate project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build
+        run: |
+          xcodebuild -project EMIReminder.xcodeproj -scheme EMIReminder -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/EMIReminder.app Payload/
+          zip -qr EMIReminder.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EMIReminder-IPA
+          path: EMIReminder.ipa
