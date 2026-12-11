@@ -1,294 +1,101 @@
 import SwiftUI
 import SwiftData
-import Aurora
+import UserNotifications
+import CoreText
 
-func rupees(_ value: Double) -> String {
-    value.formatted(.currency(code: "INR").precision(.fractionLength(0)))
-}
-
-func day(_ date: Date) -> String { date.formatted(.dateTime.day().month(.abbreviated).year()) }
-
-extension ModelContext {
-    func commit() {
-        try? save()
-        Reminders.reschedule((try? fetch(FetchDescriptor<EMI>())) ?? [])
-    }
-}
-
-extension View {
-    func panel() -> some View {
-        padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
-    }
-}
-
-struct RootView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.scenePhase) private var phase
-
-    var body: some View {
-        TabView {
-            HomeView().tabItem { Label("Home", systemImage: "house.fill") }
-            SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }
+@main
+struct EMIReminderApp: App {
+    init() {
+        if let url = Bundle.main.url(forResource: "ProductSans-BoldItalic", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
-        .onChange(of: phase, initial: true) { context.commit() }
+        if let title = UIFont(name: "ProductSans-BoldItalic", size: 18),
+           let large = UIFont(name: "ProductSans-BoldItalic", size: 34),
+           let tab = UIFont(name: "ProductSans-BoldItalic", size: 11) {
+            UINavigationBar.appearance().titleTextAttributes = [.font: title]
+            UINavigationBar.appearance().largeTitleTextAttributes = [.font: large]
+            UITabBarItem.appearance().setTitleTextAttributes([.font: tab], for: .normal)
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup { RootView().environment(\.font, .brand(17)).preferredColorScheme(.dark).foregroundStyle(Color.ink).tint(.violet) }
+            .modelContainer(for: EMI.self)
     }
 }
 
-struct HomeView: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query private var emis: [EMI]
-    @AppStorage("auroraEffects") private var aurora = true
-    @State private var adding = false
+extension Color {
+    static let matte = Color(red: 0.055, green: 0.059, blue: 0.075)
+    static let card = Color(red: 0.102, green: 0.106, blue: 0.133)
+    static let hero = Color(red: 0.165, green: 0.145, blue: 0.290)
+    static let violet = Color(red: 0.560, green: 0.520, blue: 1.000)
+    static let mint = Color(red: 0.310, green: 0.840, blue: 0.675)
+    static let coral = Color(red: 1.000, green: 0.420, blue: 0.450)
+    static let ink = Color(red: 0.925, green: 0.925, blue: 0.960)
+}
 
-    private var effects: Bool { aurora && !reduceMotion }
+extension Font {
+    static func brand(_ size: CGFloat) -> Font { .custom("ProductSans-BoldItalic", size: size) }
+}
 
-    // Installments in this month, plus older unpaid ones
-    private var summary: (paid: Double, pending: Double) {
-        var paid = 0.0, pending = 0.0
+@Model
+final class EMI {
+    var name: String
+    var amount: Double
+    var firstDue: Date
+    var months: Int
+    var paid: [Int]
+
+    init(name: String, amount: Double, firstDue: Date, months: Int, alreadyPaid: Int) {
+        self.name = name
+        self.amount = amount
+        self.firstDue = firstDue
+        self.months = months
+        self.paid = Array(0..<min(alreadyPaid, months))
+    }
+
+    // Calendar clamps 31st to the month's last day automatically
+    func dueDate(_ index: Int) -> Date {
+        Calendar.current.date(byAdding: .month, value: index, to: firstDue) ?? firstDue
+    }
+
+    var nextIndex: Int? { (0..<months).first { !paid.contains($0) } }
+
+    var isOverdue: Bool {
+        guard let i = nextIndex else { return false }
+        return dueDate(i) < Calendar.current.startOfDay(for: .now)
+    }
+}
+
+enum Reminders {
+    static func reschedule(_ emis: [EMI]) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+        }
+        center.removeAllPendingNotificationRequests()
+        let calendar = Calendar.current
+        var items: [(Date, String)] = []
         for emi in emis {
-            for i in 0..<emi.months {
-                let date = emi.dueDate(i)
-                let current = Calendar.current.isDate(date, equalTo: .now, toGranularity: .month)
-                if emi.paid.contains(i) {
-                    if current { paid += emi.amount }
-                } else if current || date < .now {
-                    pending += emi.amount
+            for i in 0..<emi.months where !emi.paid.contains(i) {
+                for before in [3, 0] {
+                    guard let day = calendar.date(byAdding: .day, value: -before, to: emi.dueDate(i)),
+                          let time = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day),
+                          time > .now else { continue }
+                    let when = before == 0 ? "is due today" : "is due in 3 days"
+                    items.append((time, "\(emi.name): ₹\(Int(emi.amount)) \(when)"))
                 }
             }
         }
-        return (paid, pending)
-    }
-
-    private var sorted: [EMI] {
-        emis.sorted {
-            ($0.nextIndex.map($0.dueDate) ?? .distantFuture) < ($1.nextIndex.map($1.dueDate) ?? .distantFuture)
-        }
-    }
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    hero
-                    if emis.isEmpty {
-                        Text("Tap + to add your first EMI").foregroundStyle(.secondary).padding(40)
-                    }
-                    ForEach(sorted) { emi in
-                        NavigationLink { DetailView(emi: emi) } label: { EMICard(emi: emi) }
-                            .buttonStyle(.plain)
-                    }
-                }
-                .padding(16)
-            }
-            .background(Color.matte)
-            .navigationTitle("EMI Reminder")
-            .toolbar {
-                Button { adding = true } label: { Image(systemName: "plus.circle.fill").font(.title2) }
-            }
-            .sheet(isPresented: $adding) { EMIFormView() }
-        }
-    }
-
-    @ViewBuilder private var hero: some View {
-        let s = summary
-        let total = s.paid + s.pending
-        let card = VStack(alignment: .leading, spacing: 12) {
-            Text("To pay now").font(.brand(15)).foregroundStyle(.secondary)
-            Text(rupees(s.pending)).font(.brand(46))
-            ProgressView(value: total > 0 ? s.paid / total : 0).tint(.mint)
-            HStack {
-                Text("Paid \(rupees(s.paid))")
-                Spacer()
-                Text("Total \(rupees(total))")
-            }
-            .font(.brand(13)).foregroundStyle(.secondary)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.hero, in: RoundedRectangle(cornerRadius: 22))
-
-        if effects {
-            card.glow(.subtle, cornerRadius: 22)
-        } else {
-            card
-        }
-    }
-}
-
-struct EMICard: View {
-    let emi: EMI
-
-    private var status: (text: String, color: Color) {
-        if emi.nextIndex == nil { return ("Closed", .mint) }
-        return emi.isOverdue ? ("Overdue", .coral) : ("Upcoming", .violet)
-    }
-
-    var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                Text(String(emi.name.prefix(1)).uppercased())
-                    .font(.brand(20)).foregroundStyle(status.color)
-                    .frame(width: 44, height: 44)
-                    .background(status.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(emi.name).font(.brand(18)).lineLimit(1)
-                    Text(emi.nextIndex.map { "Due \(day(emi.dueDate($0)))" } ?? "Fully paid")
-                        .font(.brand(12)).foregroundStyle(.secondary)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(rupees(emi.amount)).font(.brand(20))
-                    Text(status.text).font(.brand(12)).foregroundStyle(status.color)
-                }
-            }
-            HStack(spacing: 10) {
-                ProgressView(value: Double(emi.paid.count), total: Double(max(emi.months, 1)))
-                    .tint(status.color)
-                Text("\(emi.paid.count)/\(emi.months)").font(.brand(12)).foregroundStyle(.secondary)
-            }
-        }
-        .panel()
-    }
-}
-
-struct DetailView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    let emi: EMI
-    @State private var confirmDelete = false
-    @State private var editing = false
-
-    var body: some View {
-        List {
-            Section("Summary") {
-                LabeledContent("Monthly EMI", value: rupees(emi.amount))
-                LabeledContent("Paid so far", value: rupees(emi.amount * Double(emi.paid.count)))
-                LabeledContent("Balance", value: rupees(emi.amount * Double(emi.months - emi.paid.count)))
-                LabeledContent("Last EMI", value: day(emi.dueDate(emi.months - 1)))
-            }
-            .listRowBackground(Color.card)
-
-            Section("Installments (tap to mark)") {
-                ForEach(0..<emi.months, id: \.self) { i in
-                    Button {
-                        if emi.paid.contains(i) {
-                            emi.paid.removeAll { $0 == i }
-                        } else {
-                            emi.paid.append(i)
-                        }
-                        context.commit()
-                    } label: {
-                        HStack {
-                            Image(systemName: emi.paid.contains(i) ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(emi.paid.contains(i) ? Color.mint : Color.secondary)
-                            Text("\(i + 1). \(day(emi.dueDate(i)))")
-                            Spacer()
-                            Text(rupees(emi.amount)).foregroundStyle(.secondary)
-                        }
-                    }
-                    .tint(.primary)
-                }
-            }
-            .listRowBackground(Color.card)
-
-            Button("Delete EMI", role: .destructive) { confirmDelete = true }
-                .listRowBackground(Color.card)
-        }
-        .scrollContentBackground(.hidden)
-        .background(Color.matte)
-        .navigationTitle(emi.name)
-        .toolbar { Button("Edit") { editing = true } }
-        .sheet(isPresented: $editing) { EMIFormView(emi: emi) }
-        .confirmationDialog("Delete this EMI?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                dismiss()
-                context.delete(emi)
-                context.commit()
-            }
-        }
-    }
-}
-
-struct EMIFormView: View {
-    var emi: EMI? = nil
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
-    @State private var amount: Double?
-    @State private var firstDue = Date.now
-    @State private var months = 12
-    @State private var alreadyPaid = 0
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Loan name", text: $name)
-                    TextField("Monthly EMI (₹)", value: $amount, format: .number).keyboardType(.decimalPad)
-                }
-                .listRowBackground(Color.card)
-                Section {
-                    DatePicker("First EMI date", selection: $firstDue, displayedComponents: .date)
-                    Stepper("Total months: \(months)", value: $months, in: 1...360)
-                    if emi == nil {
-                        Stepper("Already paid: \(alreadyPaid)", value: $alreadyPaid, in: 0...months)
-                    }
-                }
-                .listRowBackground(Color.card)
-            }
-            .scrollContentBackground(.hidden)
-            .background(Color.matte)
-            .navigationTitle(emi == nil ? "Add EMI" : "Edit EMI")
-            .onAppear {
-                guard let emi else { return }
-                name = emi.name
-                amount = emi.amount
-                firstDue = emi.firstDue
-                months = emi.months
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        if let emi {
-                            emi.name = name
-                            emi.amount = amount ?? 0
-                            emi.firstDue = firstDue
-                            emi.months = months
-                            emi.paid.removeAll { $0 >= months }
-                        } else {
-                            context.insert(EMI(name: name, amount: amount ?? 0, firstDue: firstDue,
-                                               months: months, alreadyPaid: alreadyPaid))
-                        }
-                        context.commit()
-                        dismiss()
-                    }
-                    .disabled(name.isEmpty || (amount ?? 0) <= 0)
-                }
-            }
-        }
-    }
-}
-
-struct SettingsView: View {
-    @AppStorage("auroraEffects") private var aurora = true
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Toggle("Aurora Effects", isOn: $aurora)
-                    LabeledContent("Custom font",
-                                   value: UIFont(name: "ProductSans-BoldItalic", size: 12) == nil ? "Not loaded" : "Loaded")
-                }
-                .listRowBackground(Color.card)
-            }
-            .scrollContentBackground(.hidden)
-            .background(Color.matte)
-            .navigationTitle("Settings")
+        // iOS keeps at most 64 pending notifications
+        for (date, text) in items.sorted(by: { $0.0 < $1.0 }).prefix(64) {
+            let content = UNMutableNotificationContent()
+            content.title = "EMI Reminder"
+            content.body = text
+            content.sound = .default
+            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+            center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger))
         }
     }
 }
