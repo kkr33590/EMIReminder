@@ -2,119 +2,200 @@ import SwiftUI
 import SwiftData
 import Aurora
 
-struct HomeView: View {
+func rupees(_ value: Double) -> String {
+    value.formatted(.currency(code: "INR").precision(.fractionLength(0)))
+}
+
+func day(_ date: Date) -> String { date.formatted(.dateTime.day().month(.abbreviated).year()) }
+
+extension ModelContext {
+    func commit() {
+        try? save()
+        Reminders.reschedule((try? fetch(FetchDescriptor<EMI>())) ?? [])
+    }
+}
+
+extension View {
+    func panel() -> some View {
+        padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
+    }
+}
+
+struct RootView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        TabView {
+            HomeView().tabItem { Label("Home", systemImage: "house.fill") }
+            SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }
+        }
+        .onChange(of: phase, initial: true) { context.commit() }
+    }
+}
+
+struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query(sort: \EMI.firstDue) private var emis: [EMI]
+    @Query private var emis: [EMI]
     @AppStorage("auroraEffects") private var aurora = true
     @State private var adding = false
-    @State private var celebrate = false
 
     private var effects: Bool { aurora && !reduceMotion }
 
-    private var pendingThisMonth: Double {
-        emis.reduce(0) { total, emi in
-            let count = (0..<emi.months).filter {
-                !emi.paid.contains($0) &&
-                (Calendar.current.isDate(emi.dueDate($0), equalTo: .now, toGranularity: .month) || emi.dueDate($0) < .now)
-            }.count
-            return total + Double(count) * emi.amount
+    // Installments in this month, plus older unpaid ones
+    private var summary: (paid: Double, pending: Double) {
+        var paid = 0.0, pending = 0.0
+        for emi in emis {
+            for i in 0..<emi.months {
+                let date = emi.dueDate(i)
+                let current = Calendar.current.isDate(date, equalTo: .now, toGranularity: .month)
+                if emi.paid.contains(i) {
+                    if current { paid += emi.amount }
+                } else if current || date < .now {
+                    pending += emi.amount
+                }
+            }
+        }
+        return (paid, pending)
+    }
+
+    private var sorted: [EMI] {
+        emis.sorted {
+            ($0.nextIndex.map($0.dueDate) ?? .distantFuture) < ($1.nextIndex.map($1.dueDate) ?? .distantFuture)
         }
     }
 
     var body: some View {
         NavigationStack {
-            List {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Pending till this month").foregroundStyle(.secondary)
-                    let total = pendingThisMonth.formatted(.currency(code: "INR"))
-                    if effects {
-                        AuroraText(total).palette(.sunset).font(.brand(40))
-                    } else {
-                        Text(total).font(.brand(40))
+            ScrollView {
+                VStack(spacing: 14) {
+                    hero
+                    if emis.isEmpty {
+                        Text("Tap + to add your first EMI").foregroundStyle(.secondary).padding(40)
+                    }
+                    ForEach(sorted) { emi in
+                        NavigationLink { DetailView(emi: emi) } label: { EMICard(emi: emi) }
+                            .buttonStyle(.plain)
                     }
                 }
-                .listRowBackground(Color.card)
-
-                if emis.isEmpty {
-                    Text("Tap + to add your first EMI").listRowBackground(Color.card)
-                }
-
-                ForEach(emis) { emi in
-                    row(emi).listRowBackground(Color.card)
-                }
-                .onDelete { offsets in
-                    offsets.forEach { context.delete(emis[$0]) }
-                    try? context.save()
-                    refresh()
-                }
+                .padding(16)
             }
-            .scrollContentBackground(.hidden)
             .background(Color.matte)
             .navigationTitle("EMI Reminder")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { adding = true } label: { Image(systemName: "plus") }
-                }
+                Button { adding = true } label: { Image(systemName: "plus.circle.fill").font(.title2) }
             }
-            .sheet(isPresented: $adding, onDismiss: refresh) { AddView() }
+            .sheet(isPresented: $adding) { AddView() }
         }
-        .overlay {
-            if celebrate && effects {
-                AuroraGlow(.standard).mood(.success).ignoresSafeArea()
-            }
-        }
-        .onChange(of: phase, initial: true) { refresh() }
     }
 
-    private func row(_ emi: EMI) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
+    @ViewBuilder private var hero: some View {
+        let s = summary
+        let total = s.paid + s.pending
+        let card = VStack(alignment: .leading, spacing: 12) {
+            Text("To pay now").font(.brand(15)).foregroundStyle(.secondary)
+            Text(rupees(s.pending)).font(.brand(46)).foregroundStyle(Color.accentYellow)
+            ProgressView(value: total > 0 ? s.paid / total : 0)
+            HStack {
+                Text("Paid \(rupees(s.paid))")
+                Spacer()
+                Text("Total \(rupees(total))")
+            }
+            .font(.brand(13)).foregroundStyle(.secondary)
+        }
+        .panel()
+
+        if effects {
+            card.glow(.subtle, cornerRadius: 22)
+        } else {
+            card
+        }
+    }
+}
+
+struct EMICard: View {
+    let emi: EMI
+
+    var body: some View {
+        let status = emi.nextIndex == nil ? ("Closed", Color.green)
+            : emi.isOverdue ? ("Overdue", Color.red) : ("Upcoming", Color.accentYellow)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
                 Text(emi.name).font(.brand(20))
-                Text(emi.amount.formatted(.currency(code: "INR")))
+                Spacer()
+                Text(status.0).font(.brand(12)).foregroundStyle(status.1)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(status.1.opacity(0.14), in: Capsule())
+            }
+            HStack {
+                Text(rupees(emi.amount)).font(.brand(26))
+                Spacer()
                 if let i = emi.nextIndex {
-                    Text("\(emi.isOverdue ? "Overdue" : "Next due") \(emi.dueDate(i).formatted(date: .abbreviated, time: .omitted))")
-                        .font(.caption)
-                        .foregroundStyle(emi.isOverdue ? Color.red : Color.secondary)
-                }
-                Text("\(emi.paid.count) of \(emi.months) paid").font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if let i = emi.nextIndex {
-                Button("Mark paid") { pay(emi, i) }.buttonStyle(.bordered)
-            } else {
-                Image(systemName: "checkmark.seal.fill").foregroundStyle(.green)
-            }
-        }
-        .swipeActions(edge: .leading) {
-            if !emi.paid.isEmpty {
-                Button("Undo paid") {
-                    emi.paid.removeLast()
-                    try? context.save()
-                    refresh()
+                    Text(day(emi.dueDate(i))).font(.brand(14)).foregroundStyle(.secondary)
                 }
             }
+            ProgressView(value: Double(emi.paid.count), total: Double(max(emi.months, 1)))
+                .tint(status.1)
+            Text("\(emi.paid.count) of \(emi.months) paid").font(.brand(12)).foregroundStyle(.secondary)
         }
+        .panel()
     }
+}
 
-    private func pay(_ emi: EMI, _ index: Int) {
-        emi.paid.append(index)
-        try? context.save()
-        refresh()
-        celebrate = true
-        Task {
-            try? await Task.sleep(for: .seconds(2))
-            celebrate = false
+struct DetailView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    let emi: EMI
+    @State private var confirmDelete = false
+
+    var body: some View {
+        List {
+            Section("Summary") {
+                LabeledContent("Monthly EMI", value: rupees(emi.amount))
+                LabeledContent("Paid so far", value: rupees(emi.amount * Double(emi.paid.count)))
+                LabeledContent("Balance", value: rupees(emi.amount * Double(emi.months - emi.paid.count)))
+                LabeledContent("Last EMI", value: day(emi.dueDate(emi.months - 1)))
+            }
+            .listRowBackground(Color.card)
+
+            Section("Installments (tap to mark)") {
+                ForEach(0..<emi.months, id: \.self) { i in
+                    Button {
+                        if emi.paid.contains(i) {
+                            emi.paid.removeAll { $0 == i }
+                        } else {
+                            emi.paid.append(i)
+                        }
+                        context.commit()
+                    } label: {
+                        HStack {
+                            Image(systemName: emi.paid.contains(i) ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(emi.paid.contains(i) ? Color.green : Color.secondary)
+                            Text("\(i + 1). \(day(emi.dueDate(i)))")
+                            Spacer()
+                            Text(rupees(emi.amount)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .tint(.primary)
+                }
+            }
+            .listRowBackground(Color.card)
+
+            Button("Delete EMI", role: .destructive) { confirmDelete = true }
+                .listRowBackground(Color.card)
         }
-    }
-
-    private func refresh() {
-        let all = (try? context.fetch(FetchDescriptor<EMI>())) ?? []
-        Reminders.reschedule(all)
+        .scrollContentBackground(.hidden)
+        .background(Color.matte)
+        .navigationTitle(emi.name)
+        .confirmationDialog("Delete this EMI?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                dismiss()
+                context.delete(emi)
+                context.commit()
+            }
+        }
     }
 }
 
@@ -130,20 +211,29 @@ struct AddView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Loan name", text: $name)
-                TextField("Monthly EMI (₹)", value: $amount, format: .number).keyboardType(.decimalPad)
-                DatePicker("First EMI date", selection: $firstDue, displayedComponents: .date)
-                Stepper("Total months: \(months)", value: $months, in: 1...360)
-                Stepper("Already paid: \(alreadyPaid)", value: $alreadyPaid, in: 0...months)
+                Section {
+                    TextField("Loan name", text: $name)
+                    TextField("Monthly EMI (₹)", value: $amount, format: .number).keyboardType(.decimalPad)
+                }
+                .listRowBackground(Color.card)
+                Section {
+                    DatePicker("First EMI date", selection: $firstDue, displayedComponents: .date)
+                    Stepper("Total months: \(months)", value: $months, in: 1...360)
+                    Stepper("Already paid: \(alreadyPaid)", value: $alreadyPaid, in: 0...months)
+                }
+                .listRowBackground(Color.card)
             }
+            .scrollContentBackground(.hidden)
+            .background(Color.matte)
             .navigationTitle("Add EMI")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         context.insert(EMI(name: name, amount: amount ?? 0, firstDue: firstDue,
                                            months: months, alreadyPaid: alreadyPaid))
-                        try? context.save()
+                        context.commit()
                         dismiss()
                     }
                     .disabled(name.isEmpty || (amount ?? 0) <= 0)
@@ -157,9 +247,18 @@ struct SettingsView: View {
     @AppStorage("auroraEffects") private var aurora = true
 
     var body: some View {
-        Form { Toggle("Aurora Effects", isOn: $aurora) }
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Aurora Effects", isOn: $aurora)
+                    LabeledContent("Custom font",
+                                   value: UIFont(name: "ProductSans-BoldItalic", size: 12) == nil ? "Not loaded" : "Loaded")
+                }
+                .listRowBackground(Color.card)
+            }
             .scrollContentBackground(.hidden)
             .background(Color.matte)
             .navigationTitle("Settings")
+        }
     }
 }
