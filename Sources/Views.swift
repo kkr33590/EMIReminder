@@ -87,7 +87,7 @@ struct HomeView: View {
             .toolbar {
                 Button { adding = true } label: { Image(systemName: "plus.circle.fill").font(.title2) }
             }
-            .sheet(isPresented: $adding) { AddView() }
+            .sheet(isPresented: $adding) { EMIFormView() }
         }
     }
 
@@ -96,8 +96,8 @@ struct HomeView: View {
         let total = s.paid + s.pending
         let card = VStack(alignment: .leading, spacing: 12) {
             Text("To pay now").font(.brand(15)).foregroundStyle(.secondary)
-            Text(rupees(s.pending)).font(.brand(46)).foregroundStyle(Color.accentYellow)
-            ProgressView(value: total > 0 ? s.paid / total : 0)
+            Text(rupees(s.pending)).font(.brand(46))
+            ProgressView(value: total > 0 ? s.paid / total : 0).tint(.mint)
             HStack {
                 Text("Paid \(rupees(s.paid))")
                 Spacer()
@@ -105,7 +105,9 @@ struct HomeView: View {
             }
             .font(.brand(13)).foregroundStyle(.secondary)
         }
-        .panel()
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.hero, in: RoundedRectangle(cornerRadius: 22))
 
         if effects {
             card.glow(.subtle, cornerRadius: 22)
@@ -118,27 +120,34 @@ struct HomeView: View {
 struct EMICard: View {
     let emi: EMI
 
+    private var status: (text: String, color: Color) {
+        if emi.nextIndex == nil { return ("Closed", .mint) }
+        return emi.isOverdue ? ("Overdue", .coral) : ("Upcoming", .violet)
+    }
+
     var body: some View {
-        let status = emi.nextIndex == nil ? ("Closed", Color.green)
-            : emi.isOverdue ? ("Overdue", Color.red) : ("Upcoming", Color.accentYellow)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(emi.name).font(.brand(20))
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                Text(String(emi.name.prefix(1)).uppercased())
+                    .font(.brand(20)).foregroundStyle(status.color)
+                    .frame(width: 44, height: 44)
+                    .background(status.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(emi.name).font(.brand(18)).lineLimit(1)
+                    Text(emi.nextIndex.map { "Due \(day(emi.dueDate($0)))" } ?? "Fully paid")
+                        .font(.brand(12)).foregroundStyle(.secondary)
+                }
                 Spacer()
-                Text(status.0).font(.brand(12)).foregroundStyle(status.1)
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(status.1.opacity(0.14), in: Capsule())
-            }
-            HStack {
-                Text(rupees(emi.amount)).font(.brand(26))
-                Spacer()
-                if let i = emi.nextIndex {
-                    Text(day(emi.dueDate(i))).font(.brand(14)).foregroundStyle(.secondary)
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(rupees(emi.amount)).font(.brand(20))
+                    Text(status.text).font(.brand(12)).foregroundStyle(status.color)
                 }
             }
-            ProgressView(value: Double(emi.paid.count), total: Double(max(emi.months, 1)))
-                .tint(status.1)
-            Text("\(emi.paid.count) of \(emi.months) paid").font(.brand(12)).foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                ProgressView(value: Double(emi.paid.count), total: Double(max(emi.months, 1)))
+                    .tint(status.color)
+                Text("\(emi.paid.count)/\(emi.months)").font(.brand(12)).foregroundStyle(.secondary)
+            }
         }
         .panel()
     }
@@ -149,6 +158,7 @@ struct DetailView: View {
     @Environment(\.dismiss) private var dismiss
     let emi: EMI
     @State private var confirmDelete = false
+    @State private var editing = false
 
     var body: some View {
         List {
@@ -172,7 +182,7 @@ struct DetailView: View {
                     } label: {
                         HStack {
                             Image(systemName: emi.paid.contains(i) ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(emi.paid.contains(i) ? Color.green : Color.secondary)
+                                .foregroundStyle(emi.paid.contains(i) ? Color.mint : Color.secondary)
                             Text("\(i + 1). \(day(emi.dueDate(i)))")
                             Spacer()
                             Text(rupees(emi.amount)).foregroundStyle(.secondary)
@@ -189,6 +199,8 @@ struct DetailView: View {
         .scrollContentBackground(.hidden)
         .background(Color.matte)
         .navigationTitle(emi.name)
+        .toolbar { Button("Edit") { editing = true } }
+        .sheet(isPresented: $editing) { EMIFormView(emi: emi) }
         .confirmationDialog("Delete this EMI?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 dismiss()
@@ -199,7 +211,8 @@ struct DetailView: View {
     }
 }
 
-struct AddView: View {
+struct EMIFormView: View {
+    var emi: EMI? = nil
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -219,20 +232,37 @@ struct AddView: View {
                 Section {
                     DatePicker("First EMI date", selection: $firstDue, displayedComponents: .date)
                     Stepper("Total months: \(months)", value: $months, in: 1...360)
-                    Stepper("Already paid: \(alreadyPaid)", value: $alreadyPaid, in: 0...months)
+                    if emi == nil {
+                        Stepper("Already paid: \(alreadyPaid)", value: $alreadyPaid, in: 0...months)
+                    }
                 }
                 .listRowBackground(Color.card)
             }
             .scrollContentBackground(.hidden)
             .background(Color.matte)
-            .navigationTitle("Add EMI")
+            .navigationTitle(emi == nil ? "Add EMI" : "Edit EMI")
+            .onAppear {
+                guard let emi else { return }
+                name = emi.name
+                amount = emi.amount
+                firstDue = emi.firstDue
+                months = emi.months
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        context.insert(EMI(name: name, amount: amount ?? 0, firstDue: firstDue,
-                                           months: months, alreadyPaid: alreadyPaid))
+                        if let emi {
+                            emi.name = name
+                            emi.amount = amount ?? 0
+                            emi.firstDue = firstDue
+                            emi.months = months
+                            emi.paid.removeAll { $0 >= months }
+                        } else {
+                            context.insert(EMI(name: name, amount: amount ?? 0, firstDue: firstDue,
+                                               months: months, alreadyPaid: alreadyPaid))
+                        }
                         context.commit()
                         dismiss()
                     }
