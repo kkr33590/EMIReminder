@@ -1,11 +1,25 @@
 import SwiftUI
 import SwiftData
 import UserNotifications
+import CoreText
 
 @main
 struct EMIReminderApp: App {
+    init() {
+        if let url = Bundle.main.url(forResource: "ProductSans-BoldItalic", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        if let title = UIFont(name: "ProductSans-BoldItalic", size: 18),
+           let large = UIFont(name: "ProductSans-BoldItalic", size: 34),
+           let tab = UIFont(name: "ProductSans-BoldItalic", size: 11) {
+            UINavigationBar.appearance().titleTextAttributes = [.font: title]
+            UINavigationBar.appearance().largeTitleTextAttributes = [.font: large]
+            UITabBarItem.appearance().setTitleTextAttributes([.font: tab], for: .normal)
+        }
+    }
+
     var body: some Scene {
-        WindowGroup { HomeView().preferredColorScheme(.dark).tint(.accentYellow) }
+        WindowGroup { RootView().environment(\.font, .brand(17)).preferredColorScheme(.dark).tint(.accentYellow) }
             .modelContainer(for: EMI.self)
     }
 }
