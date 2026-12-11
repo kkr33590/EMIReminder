@@ -44,21 +44,21 @@ struct HomeView: View {
 
     private var effects: Bool { aurora && !reduceMotion }
 
-    // Installments in this month, plus older unpaid ones
-    private var summary: (paid: Double, pending: Double) {
-        var paid = 0.0, pending = 0.0
+    private var stats: (month: Double, paid: Double, overdue: Double, balance: Double) {
+        var month = 0.0, paid = 0.0, overdue = 0.0, balance = 0.0
+        let today = Calendar.current.startOfDay(for: .now)
         for emi in emis {
             for i in 0..<emi.months {
-                let date = emi.dueDate(i)
-                let current = Calendar.current.isDate(date, equalTo: .now, toGranularity: .month)
-                if emi.paid.contains(i) {
-                    if current { paid += emi.amount }
-                } else if current || date < .now {
-                    pending += emi.amount
+                let done = emi.paid.contains(i)
+                if !done { balance += emi.amount }
+                if emi.isThisMonth(i) {
+                    month += emi.amount
+                    if done { paid += emi.amount }
                 }
+                if !done && emi.dueDate(i) < today { overdue += emi.amount }
             }
         }
-        return (paid, pending)
+        return (month, paid, overdue, balance)
     }
 
     private var sorted: [EMI] {
@@ -76,8 +76,7 @@ struct HomeView: View {
                         Text("Tap + to add your first EMI").foregroundStyle(.secondary).padding(40)
                     }
                     ForEach(sorted) { emi in
-                        NavigationLink { DetailView(emi: emi) } label: { EMICard(emi: emi) }
-                            .buttonStyle(.plain)
+                        EMICard(emi: emi)
                     }
                 }
                 .padding(16)
@@ -92,18 +91,20 @@ struct HomeView: View {
     }
 
     @ViewBuilder private var hero: some View {
-        let s = summary
-        let total = s.paid + s.pending
+        let s = stats
         let card = VStack(alignment: .leading, spacing: 12) {
-            Text("To pay now").font(.brand(15)).foregroundStyle(.secondary)
-            Text(rupees(s.pending)).font(.brand(46))
-            ProgressView(value: total > 0 ? s.paid / total : 0).tint(.mint)
+            Text("Total EMI this month").font(.brand(15)).foregroundStyle(.secondary)
+            Text(rupees(s.month)).font(.brand(46))
+            ProgressView(value: s.month > 0 ? s.paid / s.month : 0).tint(.mint)
             HStack {
-                Text("Paid \(rupees(s.paid))")
+                stat("Paid", s.paid, .mint)
                 Spacer()
-                Text("Total \(rupees(total))")
+                stat("Pending", s.month - s.paid, .violet)
+                Spacer()
+                stat("Overdue", s.overdue, .coral)
             }
-            .font(.brand(13)).foregroundStyle(.secondary)
+            Divider()
+            Text("Total loan balance \(rupees(s.balance))").font(.brand(13)).foregroundStyle(.secondary)
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,17 +116,45 @@ struct HomeView: View {
             card
         }
     }
+
+    private func stat(_ title: String, _ value: Double, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.brand(12)).foregroundStyle(color)
+            Text(rupees(value)).font(.brand(16))
+        }
+    }
+}
+
+extension EMI {
+    func isThisMonth(_ i: Int) -> Bool {
+        Calendar.current.isDate(dueDate(i), equalTo: .now, toGranularity: .month)
+    }
+
+    var upcomingDate: Date? {
+        let today = Calendar.current.startOfDay(for: .now)
+        return (0..<months).first { !paid.contains($0) && dueDate($0) >= today }.map { dueDate($0) }
+    }
 }
 
 struct EMICard: View {
+    @Environment(\.modelContext) private var context
     let emi: EMI
 
     private var status: (text: String, color: Color) {
         if emi.nextIndex == nil { return ("Closed", .mint) }
-        return emi.isOverdue ? ("Overdue", .coral) : ("Upcoming", .violet)
+        return emi.isOverdue ? ("Overdue", .coral) : ("Active", .violet)
     }
 
     var body: some View {
+        VStack(spacing: 14) {
+            NavigationLink { DetailView(emi: emi) } label: { info }
+                .buttonStyle(.plain)
+            actions
+        }
+        .panel()
+    }
+
+    private var info: some View {
         VStack(spacing: 14) {
             HStack(spacing: 12) {
                 Text(String(emi.name.prefix(1)).uppercased())
@@ -134,8 +163,8 @@ struct EMICard: View {
                     .background(status.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(emi.name).font(.brand(18)).lineLimit(1)
-                    Text(emi.nextIndex.map { "Due \(day(emi.dueDate($0)))" } ?? "Fully paid")
-                        .font(.brand(12)).foregroundStyle(.secondary)
+                    Text(emi.upcomingDate.map { "Next EMI \(day($0))" } ?? "No upcoming EMI")
+                        .font(.brand(13)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 3) {
@@ -149,7 +178,39 @@ struct EMICard: View {
                 Text("\(emi.paid.count)/\(emi.months)").font(.brand(12)).foregroundStyle(.secondary)
             }
         }
-        .panel()
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var actions: some View {
+        let today = Calendar.current.startOfDay(for: .now)
+        let current = (0..<emi.months).first { emi.isThisMonth($0) }
+        let late = (0..<emi.months).first { !emi.paid.contains($0) && emi.dueDate($0) < today }
+
+        if let late {
+            payButton("Pay overdue · \(day(emi.dueDate(late)))", late, .coral)
+        }
+        if let current {
+            if emi.paid.contains(current) {
+                Label("Paid this month", systemImage: "checkmark.circle.fill")
+                    .font(.brand(15)).foregroundStyle(Color.mint)
+                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+                    .background(Color.mint.opacity(0.14), in: Capsule())
+            } else if current != late {
+                payButton("Mark this month paid", current, .violet)
+            }
+        }
+    }
+
+    private func payButton(_ title: String, _ index: Int, _ color: Color) -> some View {
+        Button {
+            emi.paid.append(index)
+            context.commit()
+        } label: {
+            Text(title).font(.brand(15)).foregroundStyle(color)
+                .frame(maxWidth: .infinity).padding(.vertical, 10)
+                .background(color.opacity(0.16), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -166,6 +227,8 @@ struct DetailView: View {
                 LabeledContent("Monthly EMI", value: rupees(emi.amount))
                 LabeledContent("Paid so far", value: rupees(emi.amount * Double(emi.paid.count)))
                 LabeledContent("Balance", value: rupees(emi.amount * Double(emi.months - emi.paid.count)))
+                LabeledContent("First EMI", value: day(emi.firstDue))
+                LabeledContent("Next EMI", value: emi.upcomingDate.map { day($0) } ?? "None")
                 LabeledContent("Last EMI", value: day(emi.dueDate(emi.months - 1)))
             }
             .listRowBackground(Color.card)
