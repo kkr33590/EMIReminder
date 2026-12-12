@@ -154,31 +154,71 @@ struct EMICard: View {
         .panel()
     }
 
+    private var nextText: String {
+        emi.upcomingDate.map { "Next EMI \(day($0))" } ?? "No upcoming EMI"
+    }
+
     private var info: some View {
         VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                Text(String(emi.name.prefix(1)).uppercased())
-                    .font(.brand(20)).foregroundStyle(status.color)
-                    .frame(width: 44, height: 44)
-                    .background(status.color.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(emi.name).font(.brand(18)).lineLimit(1)
-                    Text(emi.upcomingDate.map { "Next EMI \(day($0))" } ?? "No upcoming EMI")
-                        .font(.brand(13)).foregroundStyle(.secondary)
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 3) {
-                    Text(rupees(emi.amount)).font(.brand(20))
-                    Text(status.text).font(.brand(12)).foregroundStyle(status.color)
-                }
-            }
+            if emi.kind == .creditCard { cardFace } else { loanHeader }
             HStack(spacing: 10) {
                 ProgressView(value: Double(emi.paid.count), total: Double(max(emi.months, 1)))
-                    .tint(status.color)
+                    .tint(emi.kind.tint)
                 Text("\(emi.paid.count)/\(emi.months)").font(.brand(12)).foregroundStyle(.secondary)
             }
         }
         .contentShape(Rectangle())
+    }
+
+    private var loanHeader: some View {
+        HStack(spacing: 12) {
+            Image(systemName: emi.kind.icon)
+                .font(.title3).foregroundStyle(emi.kind.tint)
+                .frame(width: 46, height: 46)
+                .background(emi.kind.tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(emi.name).font(.brand(18)).lineLimit(1)
+                Text(emi.kind.title).font(.brand(12)).foregroundStyle(emi.kind.tint)
+                Text(nextText).font(.brand(12)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(rupees(emi.amount)).font(.brand(20))
+                Text(status.text).font(.brand(12)).foregroundStyle(status.color)
+            }
+        }
+    }
+
+    private var cardFace: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 20)
+                .fill(LinearGradient(colors: [emi.kind.tint.opacity(0.65), Color.matte],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            VStack(alignment: .leading) {
+                HStack {
+                    Text(emi.bank.isEmpty ? emi.name : emi.bank).font(.brand(17)).lineLimit(1)
+                    Spacer()
+                    Text(rupees(emi.amount)).font(.brand(22))
+                }
+                RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.85)).frame(width: 40, height: 30)
+                    .padding(.top, 4)
+                Spacer()
+                HStack(alignment: .bottom) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("••••  \(emi.last4.isEmpty ? "••••" : emi.last4)").font(.brand(18))
+                        Text(emi.name).font(.brand(13)).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 3) {
+                        if emi.limit > 0 { Text("Limit \(rupees(emi.limit))").font(.brand(12)).foregroundStyle(.secondary) }
+                        Text(nextText).font(.brand(12)).foregroundStyle(.secondary)
+                        Text(status.text).font(.brand(12)).foregroundStyle(status.color)
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .frame(height: 190)
     }
 
     @ViewBuilder private var actions: some View {
@@ -224,6 +264,7 @@ struct DetailView: View {
     var body: some View {
         List {
             Section("Summary") {
+                LabeledContent("Type", value: emi.kind.title)
                 LabeledContent("Monthly EMI", value: rupees(emi.amount))
                 LabeledContent("Paid so far", value: rupees(emi.amount * Double(emi.paid.count)))
                 LabeledContent("Balance", value: rupees(emi.amount * Double(emi.months - emi.paid.count)))
@@ -283,10 +324,25 @@ struct EMIFormView: View {
     @State private var firstDue = Date.now
     @State private var months = 12
     @State private var alreadyPaid = 0
+    @State private var kind = LoanType.personal
+    @State private var bank = ""
+    @State private var last4 = ""
+    @State private var limit: Double?
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Picker("Type", selection: $kind) {
+                        ForEach(LoanType.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                    }
+                    if kind == .creditCard {
+                        TextField("Bank name", text: $bank)
+                        TextField("Last 4 digits", text: $last4).keyboardType(.numberPad)
+                        TextField("Credit limit (₹)", value: $limit, format: .number).keyboardType(.decimalPad)
+                    }
+                }
+                .listRowBackground(Color.card)
                 Section {
                     TextField("Loan name", text: $name)
                     TextField("Monthly EMI (₹)", value: $amount, format: .number).keyboardType(.decimalPad)
@@ -310,6 +366,10 @@ struct EMIFormView: View {
                 amount = emi.amount
                 firstDue = emi.firstDue
                 months = emi.months
+                kind = emi.kind
+                bank = emi.bank
+                last4 = emi.last4
+                limit = emi.limit > 0 ? emi.limit : nil
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -321,10 +381,15 @@ struct EMIFormView: View {
                             emi.amount = amount ?? 0
                             emi.firstDue = firstDue
                             emi.months = months
+                            emi.type = kind.rawValue
+                            emi.bank = bank
+                            emi.last4 = String(last4.filter(\.isNumber).prefix(4))
+                            emi.limit = limit ?? 0
                             emi.paid.removeAll { $0 >= months }
                         } else {
                             context.insert(EMI(name: name, amount: amount ?? 0, firstDue: firstDue,
-                                               months: months, alreadyPaid: alreadyPaid))
+                                               months: months, alreadyPaid: alreadyPaid, type: kind, bank: bank,
+                                               last4: String(last4.filter(\.isNumber).prefix(4)), limit: limit ?? 0))
                         }
                         context.commit()
                         dismiss()
