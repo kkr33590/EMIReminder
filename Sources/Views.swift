@@ -26,13 +26,26 @@ extension View {
 struct RootView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
+    @AppStorage("faceID") private var faceID = false
+    @State private var locked = UserDefaults.standard.bool(forKey: "faceID")
+
+    private func unlock() {
+        Task { if await Auth.check("Unlock EMI Reminder") { locked = false } }
+    }
 
     var body: some View {
         TabView {
             HomeView().tabItem { Label("Home", systemImage: "house.fill") }
             SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }
         }
-        .onChange(of: phase, initial: true) { context.commit() }
+        .overlay { if faceID && locked { LockView(unlock: unlock) } }
+        .onChange(of: phase, initial: true) { _, new in
+            if new == .background && faceID { locked = true }
+            if new == .active {
+                context.commit()
+                if faceID && locked { unlock() }
+            }
+        }
     }
 }
 
@@ -401,22 +414,112 @@ struct EMIFormView: View {
     }
 }
 
+struct LockView: View {
+    let unlock: () -> Void
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "lock.fill").font(.system(size: 44)).foregroundStyle(Color.violet)
+            Text("EMI Reminder is locked").font(.brand(20))
+            Button("Unlock", action: unlock).buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.matte)
+    }
+}
+
+struct Badge: View {
+    let icon: String
+    let color: Color
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: 14, weight: .semibold)).foregroundStyle(color)
+            .frame(width: 30, height: 30)
+            .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
 struct SettingsView: View {
+    @Environment(\.modelContext) private var context
+    @AppStorage("faceID") private var faceID = false
     @AppStorage("auroraEffects") private var aurora = true
+    @AppStorage("reminderMinutes") private var minutes = 540
+    @AppStorage("remind7") private var r7 = false
+    @AppStorage("remind3") private var r3 = true
+    @AppStorage("remind1") private var r1 = false
+    @AppStorage("remind0") private var r0 = true
+
+    private var timeBinding: Binding<Date> {
+        Binding {
+            Calendar.current.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: .now) ?? .now
+        } set: {
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: $0)
+            minutes = (parts.hour ?? 9) * 60 + (parts.minute ?? 0)
+        }
+    }
+
+    private var faceBinding: Binding<Bool> {
+        Binding {
+            faceID
+        } set: { newValue in
+            if newValue {
+                Task { if await Auth.check("Turn on app lock") { faceID = true } }
+            } else {
+                faceID = false
+            }
+        }
+    }
+
+    private func row(_ title: String, _ icon: String, _ color: Color) -> some View {
+        HStack(spacing: 12) { Badge(icon: icon, color: color); Text(title) }
+    }
 
     var body: some View {
         NavigationStack {
             Form {
+                Section("Security") {
+                    Toggle(isOn: faceBinding) { row("Face ID / Passcode lock", "faceid", .mint) }
+                }
+                .listRowBackground(Color.card)
+
                 Section {
-                    Toggle("Aurora Effects", isOn: $aurora)
-                    LabeledContent("Custom font",
-                                   value: UIFont(name: "ProductSans-BoldItalic", size: 12) == nil ? "Not loaded" : "Loaded")
+                    DatePicker(selection: timeBinding, displayedComponents: .hourAndMinute) {
+                        row("Reminder time", "clock.fill", .violet)
+                    }
+                    Toggle(isOn: $r7) { row("7 days before", "bell.fill", .orange) }
+                    Toggle(isOn: $r3) { row("3 days before", "bell.fill", .orange) }
+                    Toggle(isOn: $r1) { row("1 day before", "bell.fill", .orange) }
+                    Toggle(isOn: $r0) { row("On due day", "bell.badge.fill", .coral) }
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    } label: { row("Notification permission", "gearshape.fill", .gray) }
+                } header: {
+                    Text("Reminders")
+                } footer: {
+                    Text("iOS allows 64 scheduled reminders, so the nearest due dates are scheduled first.")
+                }
+                .listRowBackground(Color.card)
+
+                Section("Appearance") {
+                    Toggle(isOn: $aurora) { row("Aurora Effects", "sparkles", .pink) }
+                }
+                .listRowBackground(Color.card)
+
+                Section("About") {
+                    LabeledContent { Text("1.0") } label: { row("Version", "info.circle.fill", .blue) }
+                    LabeledContent {
+                        Text(UIFont(name: "ProductSans-BoldItalic", size: 12) == nil ? "Not loaded" : "Loaded")
+                    } label: { row("Custom font", "textformat", .teal) }
                 }
                 .listRowBackground(Color.card)
             }
             .scrollContentBackground(.hidden)
             .background(Color.matte)
             .navigationTitle("Settings")
+            .onChange(of: "\(minutes)\(r7)\(r3)\(r1)\(r0)") { context.commit() }
         }
     }
 }
