@@ -22,6 +22,7 @@ targets:
         CFBundleDisplayName: EMI Reminder
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
+        NSFaceIDUsageDescription: Unlock your EMI details with Face ID.
         UIAppFonts: [ProductSans-BoldItalic.ttf]
     settings:
       base:
