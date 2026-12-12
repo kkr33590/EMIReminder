@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UserNotifications
 import CoreText
+import LocalAuthentication
 
 @main
 struct EMIReminderApp: App {
@@ -120,15 +121,23 @@ enum Reminders {
             guard granted else { return }
         }
         center.removeAllPendingNotificationRequests()
+        let d = UserDefaults.standard
+        func on(_ key: String, _ fallback: Bool) -> Bool { d.object(forKey: key) as? Bool ?? fallback }
+        let minutes = d.object(forKey: "reminderMinutes") as? Int ?? 540
+        var offsets: [Int] = []
+        if on("remind7", false) { offsets.append(7) }
+        if on("remind3", true) { offsets.append(3) }
+        if on("remind1", false) { offsets.append(1) }
+        if on("remind0", true) { offsets.append(0) }
         let calendar = Calendar.current
         var items: [(Date, String)] = []
         for emi in emis {
             for i in 0..<emi.months where !emi.paid.contains(i) {
-                for before in [3, 0] {
+                for before in offsets {
                     guard let day = calendar.date(byAdding: .day, value: -before, to: emi.dueDate(i)),
-                          let time = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: day),
+                          let time = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day),
                           time > .now else { continue }
-                    let when = before == 0 ? "is due today" : "is due in 3 days"
+                    let when = before == 0 ? "is due today" : before == 1 ? "is due tomorrow" : "is due in \(before) days"
                     items.append((time, "\(emi.name): ₹\(Int(emi.amount)) \(when)"))
                 }
             }
@@ -143,5 +152,14 @@ enum Reminders {
             let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
             center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: trigger))
         }
+    }
+}
+
+enum Auth {
+    static func check(_ reason: String) async -> Bool {
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else { return true }
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)) ?? false
     }
 }
