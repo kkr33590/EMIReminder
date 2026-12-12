@@ -38,6 +38,41 @@ extension Font {
     static func brand(_ size: CGFloat) -> Font { .custom("ProductSans-BoldItalic", size: size) }
 }
 
+enum LoanType: String, CaseIterable, Identifiable {
+    case personal, creditCard, home, vehicle, gold
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .personal: "Personal Loan"
+        case .creditCard: "Credit Card"
+        case .home: "Home Loan"
+        case .vehicle: "Vehicle Loan"
+        case .gold: "Gold Loan"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .personal: "person.fill"
+        case .creditCard: "creditcard.fill"
+        case .home: "house.fill"
+        case .vehicle: "car.fill"
+        case .gold: "medal.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .personal: .violet
+        case .creditCard: Color(red: 0.95, green: 0.35, blue: 0.55)
+        case .home: Color(red: 0.35, green: 0.65, blue: 1.0)
+        case .vehicle: Color(red: 1.0, green: 0.60, blue: 0.30)
+        case .gold: Color(red: 0.90, green: 0.75, blue: 0.40)
+        }
+    }
+}
+
 @Model
 final class EMI {
     var name: String
@@ -45,8 +80,19 @@ final class EMI {
     var firstDue: Date
     var months: Int
     var paid: [Int]
+    var type: String = "personal"
+    var bank: String = ""
+    var last4: String = ""
+    var limit: Double = 0
 
-    init(name: String, amount: Double, firstDue: Date, months: Int, alreadyPaid: Int) {
+    var kind: LoanType { LoanType(rawValue: type) ?? .personal }
+
+    init(name: String, amount: Double, firstDue: Date, months: Int, alreadyPaid: Int,
+         type: LoanType = .personal, bank: String = "", last4: String = "", limit: Double = 0) {
+        self.type = type.rawValue
+        self.bank = bank
+        self.last4 = last4
+        self.limit = limit
         self.name = name
         self.amount = amount
         self.firstDue = firstDue
