@@ -23,21 +23,58 @@ extension View {
     }
 }
 
+enum AppTab { case home, settings }
+
 struct RootView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var phase
     @AppStorage("faceID") private var faceID = false
+    @State private var tab = AppTab.home
+    @State private var addKind: LoanType?
     @State private var locked = UserDefaults.standard.bool(forKey: "faceID")
 
     private func unlock() {
         Task { if await Auth.check("Unlock EMI Reminder") { locked = false } }
     }
 
-    var body: some View {
-        TabView {
-            HomeView().tabItem { Label("Home", systemImage: "house.fill") }
-            SettingsView().tabItem { Label("Settings", systemImage: "gearshape.fill") }
+    private var bar: some View {
+        HStack(spacing: 16) {
+            navButton(.home, "house.fill")
+            Menu {
+                ForEach(LoanType.allCases) { kind in
+                    Button { addKind = kind } label: { Label("Add \(kind.title)", systemImage: kind.icon) }
+                }
+            } label: {
+                Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(Color.matte)
+                    .frame(width: 62, height: 62).background(Color.violet, in: Circle())
+            }
+            navButton(.settings, "gearshape.fill")
         }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(Color.matte)
+    }
+
+    private func navButton(_ target: AppTab, _ icon: String) -> some View {
+        Button { tab = target } label: {
+            Image(systemName: icon).font(.title3)
+                .foregroundStyle(tab == target ? Color.violet : Color.secondary)
+                .frame(width: 54, height: 54)
+                .background(Color.card, in: Circle())
+                .overlay(Circle().stroke(tab == target ? Color.violet.opacity(0.7) : Color.white.opacity(0.12), lineWidth: 1))
+        }
+    }
+
+    var body: some View {
+        Group {
+            switch tab {
+            case .home: HomeView()
+            case .settings: SettingsView()
+            }
+        }
+        .safeAreaInset(edge: .bottom) { bar }
+        .sensoryFeedback(.selection, trigger: tab)
+        .sheet(item: $addKind) { EMIFormView(initialKind: $0) }
         .overlay { if faceID && locked { LockView(unlock: unlock) } }
         .onChange(of: phase, initial: true) { _, new in
             if new == .background && faceID { locked = true }
@@ -53,7 +90,6 @@ struct HomeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var emis: [EMI]
     @AppStorage("auroraEffects") private var aurora = true
-    @State private var adding = false
 
     private var effects: Bool { aurora && !reduceMotion }
 
@@ -96,10 +132,6 @@ struct HomeView: View {
             }
             .background(Color.matte)
             .navigationTitle("EMI Reminder")
-            .toolbar {
-                Button { adding = true } label: { Image(systemName: "plus.circle.fill").font(.title2) }
-            }
-            .sheet(isPresented: $adding) { EMIFormView() }
         }
     }
 
@@ -330,6 +362,7 @@ struct DetailView: View {
 
 struct EMIFormView: View {
     var emi: EMI? = nil
+    var initialKind: LoanType = .personal
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -374,7 +407,7 @@ struct EMIFormView: View {
             .background(Color.matte)
             .navigationTitle(emi == nil ? "Add EMI" : "Edit EMI")
             .onAppear {
-                guard let emi else { return }
+                guard let emi else { kind = initialKind; return }
                 name = emi.name
                 amount = emi.amount
                 firstDue = emi.firstDue
