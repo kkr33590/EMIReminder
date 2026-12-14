@@ -22,25 +22,15 @@ struct NeonBar: View {
 
 struct NeonBorder: ViewModifier {
     var radius: CGFloat
-    var colors: [Color]
-    var animated: Bool
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animated)) { context in
-            let angle = animated ? context.date.timeIntervalSinceReferenceDate * 40 : 0
-            content.overlay {
-                RoundedRectangle(cornerRadius: radius)
-                    .strokeBorder(AngularGradient(colors: colors + [colors[0]], center: .center,
-                                                  angle: .degrees(angle)), lineWidth: 1.5)
-                    .shadow(color: colors[0].opacity(0.5), radius: 6)
-            }
-        }
+        content.overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.black, lineWidth: 2))
     }
 }
 
 extension View {
     func neonBorder(radius: CGFloat = 22, animated: Bool = true) -> some View {
-        modifier(NeonBorder(radius: radius, colors: [.neonCyan, .violet], animated: animated))
+        modifier(NeonBorder(radius: radius))
     }
 }
 
