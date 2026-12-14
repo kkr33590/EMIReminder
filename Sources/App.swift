@@ -40,7 +40,7 @@ extension Font {
 }
 
 enum LoanType: String, CaseIterable, Identifiable {
-    case personal, creditCard, home, vehicle, gold
+    case personal, creditCard, home, vehicle, gold, education, others
     var id: String { rawValue }
 
     var title: String {
@@ -50,16 +50,20 @@ enum LoanType: String, CaseIterable, Identifiable {
         case .home: "Home Loan"
         case .vehicle: "Vehicle Loan"
         case .gold: "Gold Loan"
+        case .education: "Education Loan"
+        case .others: "Other Loan"
         }
     }
 
     var icon: String {
         switch self {
-        case .personal: "person.fill"
+        case .personal: "building.columns.fill"
         case .creditCard: "creditcard.fill"
         case .home: "house.fill"
         case .vehicle: "car.fill"
         case .gold: "medal.fill"
+        case .education: "graduationcap.fill"
+        case .others: "square.grid.2x2.fill"
         }
     }
 
@@ -70,6 +74,8 @@ enum LoanType: String, CaseIterable, Identifiable {
         case .home: Color(red: 0.35, green: 0.65, blue: 1.0)
         case .vehicle: Color(red: 1.0, green: 0.60, blue: 0.30)
         case .gold: Color(red: 0.90, green: 0.75, blue: 0.40)
+        case .education: Color(red: 0.30, green: 0.80, blue: 0.90)
+        case .others: Color(red: 0.60, green: 0.60, blue: 0.72)
         }
     }
 }
@@ -85,6 +91,7 @@ final class EMI {
     var bank: String = ""
     var last4: String = ""
     var limit: Double = 0
+    var remind: Bool = true
 
     var kind: LoanType { LoanType(rawValue: type) ?? .personal }
 
@@ -124,6 +131,7 @@ enum Reminders {
         let d = UserDefaults.standard
         func on(_ key: String, _ fallback: Bool) -> Bool { d.object(forKey: key) as? Bool ?? fallback }
         let minutes = d.object(forKey: "reminderMinutes") as? Int ?? 540
+        if !on("notifications", true) { return }
         var offsets: [Int] = []
         if on("remind7", false) { offsets.append(7) }
         if on("remind3", true) { offsets.append(3) }
@@ -131,7 +139,7 @@ enum Reminders {
         if on("remind0", true) { offsets.append(0) }
         let calendar = Calendar.current
         var items: [(Date, String)] = []
-        for emi in emis {
+        for emi in emis where emi.remind {
             for i in 0..<emi.months where !emi.paid.contains(i) {
                 for before in offsets {
                     guard let day = calendar.date(byAdding: .day, value: -before, to: emi.dueDate(i)),
