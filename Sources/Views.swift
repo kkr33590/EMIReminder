@@ -31,6 +31,8 @@ struct RootView: View {
     @AppStorage("faceID") private var faceID = false
     @State private var tab = AppTab.home
     @State private var addKind: LoanType?
+    @State private var showPicker = false
+    @State private var pending: LoanType?
     @State private var locked = UserDefaults.standard.bool(forKey: "faceID")
 
     private func unlock() {
@@ -40,14 +42,11 @@ struct RootView: View {
     private var bar: some View {
         HStack(spacing: 16) {
             navButton(.home, "house.fill")
-            Menu {
-                ForEach(LoanType.allCases) { kind in
-                    Button { addKind = kind } label: { Label("Add \(kind.title)", systemImage: kind.icon) }
-                }
-            } label: {
+            Button { showPicker = true } label: {
                 Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(Color.matte)
                     .frame(width: 62, height: 62).background(Color.violet, in: Circle())
             }
+            .buttonStyle(.plain)
             navButton(.settings, "gearshape.fill")
         }
         .padding(.vertical, 8)
@@ -60,9 +59,9 @@ struct RootView: View {
             Image(systemName: icon).font(.title3)
                 .foregroundStyle(tab == target ? Color.violet : Color.secondary)
                 .frame(width: 54, height: 54)
-                .background(Color.card, in: Circle())
-                .overlay(Circle().stroke(tab == target ? Color.violet.opacity(0.7) : Color.white.opacity(0.12), lineWidth: 1))
+                .background(tab == target ? Color.violet.opacity(0.18) : Color.card, in: Circle())
         }
+        .buttonStyle(.plain)
     }
 
     var body: some View {
@@ -75,6 +74,15 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom) { bar }
         .sensoryFeedback(.selection, trigger: tab)
         .sheet(item: $addKind) { EMIFormView(initialKind: $0) }
+        .sheet(isPresented: $showPicker, onDismiss: {
+            addKind = pending
+            pending = nil
+        }) {
+            TypePicker { pending = $0; showPicker = false }
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Color.matte)
+        }
         .overlay { if faceID && locked { LockView(unlock: unlock) } }
         .onChange(of: phase, initial: true) { _, new in
             if new == .background && faceID { locked = true }
@@ -184,6 +192,7 @@ extension EMI {
 struct EMICard: View {
     @Environment(\.modelContext) private var context
     let emi: EMI
+    @State private var confirmDelete = false
 
     private var status: (text: String, color: Color) {
         if emi.nextIndex == nil { return ("Closed", .mint) }
@@ -197,6 +206,15 @@ struct EMICard: View {
             actions
         }
         .panel()
+        .contextMenu {
+            Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
+        }
+        .confirmationDialog("Delete \(emi.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                context.delete(emi)
+                context.commit()
+            }
+        }
     }
 
     private var nextText: String {
@@ -319,6 +337,13 @@ struct DetailView: View {
             }
             .listRowBackground(Color.card)
 
+            Section {
+                Button(role: .destructive) { confirmDelete = true } label: {
+                    Label("Delete this loan", systemImage: "trash").foregroundStyle(Color.coral)
+                }
+            }
+            .listRowBackground(Color.card)
+
             Section("Installments (tap to mark)") {
                 ForEach(0..<emi.months, id: \.self) { i in
                     Button {
@@ -342,13 +367,17 @@ struct DetailView: View {
             }
             .listRowBackground(Color.card)
 
-            Button("Delete EMI", role: .destructive) { confirmDelete = true }
-                .listRowBackground(Color.card)
         }
         .scrollContentBackground(.hidden)
         .background(Color.matte)
         .navigationTitle(emi.name)
-        .toolbar { Button("Edit") { editing = true } }
+        .toolbar {
+            ToolbarItemGroup {
+                Button { editing = true } label: { Image(systemName: "pencil") }
+                Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }
+                    .tint(.coral)
+            }
+        }
         .sheet(isPresented: $editing) { EMIFormView(emi: emi) }
         .confirmationDialog("Delete this EMI?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -443,6 +472,51 @@ struct EMIFormView: View {
                     .disabled(name.isEmpty || (amount ?? 0) <= 0)
                 }
             }
+        }
+    }
+}
+
+struct TypePicker: View {
+    let choose: (LoanType) -> Void
+
+    private func subtitle(_ kind: LoanType) -> String {
+        switch kind {
+        case .personal: "Bank, app or personal loans"
+        case .creditCard: "Card EMIs with bank and limit"
+        case .home: "Housing and property loans"
+        case .vehicle: "Car or bike loans"
+        case .gold: "Loans against gold"
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Add new EMI").font(.brand(30))
+                Text("Choose what you are paying for").foregroundStyle(.secondary)
+                ForEach(LoanType.allCases) { kind in
+                    Button { choose(kind) } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: kind.icon).font(.title2).foregroundStyle(kind.tint)
+                                .frame(width: 52, height: 52)
+                                .background(kind.tint.opacity(0.18), in: RoundedRectangle(cornerRadius: 16))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(kind.title).font(.brand(19))
+                                Text(subtitle(kind)).font(.brand(13)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                        }
+                        .padding(16)
+                        .background(
+                            LinearGradient(colors: [kind.tint.opacity(0.28), Color.card],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 22))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(20)
         }
     }
 }
