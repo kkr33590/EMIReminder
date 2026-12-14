@@ -266,15 +266,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Total EMI this month").font(.brand(15)).foregroundStyle(.secondary)
                     Text(rupees(s.month)).font(.brand(36)).lineLimit(1).minimumScaleFactor(0.6)
-                    Capsule().fill(Color.white.opacity(0.1)).frame(height: 7)
-                        .overlay(alignment: .leading) {
-                            GeometryReader { g in
-                                Capsule()
-                                    .fill(LinearGradient(colors: [Color.violet, Color(red: 0.4, green: 0.6, blue: 1)],
-                                                         startPoint: .leading, endPoint: .trailing))
-                                    .frame(width: g.size.width * ratio)
-                            }
-                        }
+                    NeonBar(value: ratio)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "calendar.badge.clock").font(.system(size: 42)).foregroundStyle(Color.violet)
@@ -301,7 +293,7 @@ struct HomeView: View {
         .padding(14)
         .background(LinearGradient(colors: [Color.hero, Color.card], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 26))
-        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.violet.opacity(0.35)))
+        .neonBorder(radius: 26, animated: effects)
 
         if effects {
             card.glow(.subtle, cornerRadius: 26)
@@ -335,6 +327,7 @@ struct EMICard: View {
     @Environment(\.modelContext) private var context
     let emi: EMI
     @State private var confirmDelete = false
+    @State private var expanded = false
 
     private var status: (text: String, color: Color, icon: String) {
         if emi.nextIndex == nil { return ("Closed", .mint, "checkmark.seal.fill") }
@@ -343,11 +336,15 @@ struct EMICard: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            NavigationLink { DetailView(emi: emi) } label: { info }
-                .buttonStyle(.plain)
+            Button { withAnimation(.spring(duration: 0.35)) { expanded.toggle() } } label: { info }
+                .buttonStyle(PressStyle())
+            if expanded { quick }
             actions
         }
         .panel()
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(
+            LinearGradient(colors: [emi.kind.tint.opacity(0.65), .clear, emi.kind.tint.opacity(0.3)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
         .contextMenu {
             Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
         }
@@ -359,6 +356,34 @@ struct EMICard: View {
         }
     }
 
+    private func miniStat(_ title: String, _ value: String) -> some View {
+        VStack(spacing: 2) {
+            Text(title).font(.brand(11)).foregroundStyle(.secondary)
+            Text(value).font(.brand(14)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var quick: some View {
+        VStack(spacing: 10) {
+            HStack {
+                miniStat("Paid so far", rupees(emi.amount * Double(emi.paid.count)))
+                miniStat("Balance", rupees(emi.amount * Double(emi.months - emi.paid.count)))
+                miniStat("Left", "\(emi.months - emi.paid.count) mo")
+            }
+            .padding(.vertical, 10)
+            .background(Color.black.opacity(0.3), in: RoundedRectangle(cornerRadius: 14))
+            NavigationLink { DetailView(emi: emi) } label: {
+                Label("Open details", systemImage: "arrow.up.right").font(.brand(14))
+                    .foregroundStyle(Color.neonCyan)
+                    .frame(maxWidth: .infinity).padding(.vertical, 9)
+                    .glassBackground(Capsule(), tint: .neonCyan)
+            }
+            .buttonStyle(.plain)
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
     private var nextText: String {
         emi.upcomingDate.map { "Next EMI \(day($0))" } ?? "No upcoming EMI"
     }
@@ -367,8 +392,7 @@ struct EMICard: View {
         VStack(spacing: 14) {
             if emi.kind == .creditCard { cardFace } else { loanHeader }
             HStack(spacing: 10) {
-                ProgressView(value: Double(emi.paid.count), total: Double(max(emi.months, 1)))
-                    .tint(emi.kind.tint)
+                NeonBar(value: Double(emi.paid.count) / Double(max(emi.months, 1)), colors: [.neonCyan, emi.kind.tint])
                 Text("\(emi.paid.count)/\(emi.months)").font(.brand(12)).foregroundStyle(.secondary)
             }
         }
@@ -548,9 +572,10 @@ struct DetailView: View {
             ZStack {
                 Circle().stroke(Color.white.opacity(0.1), lineWidth: 10)
                 Circle().trim(from: 0, to: ratio)
-                    .stroke(LinearGradient(colors: [Color.mint, Color.violet], startPoint: .top, endPoint: .bottom),
+                    .stroke(LinearGradient(colors: [Color.neonCyan, Color.violet], startPoint: .top, endPoint: .bottom),
                             style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .shadow(color: Color.violet.opacity(0.6), radius: 6)
                 VStack(spacing: 2) {
                     Text("\(emi.paid.count)/\(emi.months)").font(.brand(22))
                     Text("Paid EMIs").font(.brand(11)).foregroundStyle(.secondary)
