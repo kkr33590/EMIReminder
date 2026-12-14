@@ -20,7 +20,7 @@ struct EMIReminderApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { RootView().environment(\.font, .brand(17)).preferredColorScheme(.dark).dynamicTypeSize(.small).foregroundStyle(Color.ink).tint(.violet) }
+        WindowGroup { RootView().environment(\.font, .brand(17)).preferredColorScheme(.dark).dynamicTypeSize(.xSmall).foregroundStyle(Color.ink).tint(.violet) }
             .modelContainer(for: EMI.self)
     }
 }
@@ -36,7 +36,7 @@ extension Color {
 }
 
 extension Font {
-    static func brand(_ size: CGFloat) -> Font { .custom("ProductSans-BoldItalic", size: size) }
+    static func brand(_ size: CGFloat) -> Font { .custom("ProductSans-BoldItalic", size: size * 0.86) }
 }
 
 enum LoanType: String, CaseIterable, Identifiable {
