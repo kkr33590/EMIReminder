@@ -44,6 +44,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("faceID") private var faceID = false
     @State private var tab = AppTab.home
+    @Namespace private var tabGlow
     @State private var addKind: LoanType?
     @State private var showMenu = false
     @State private var locked = UserDefaults.standard.bool(forKey: "faceID")
@@ -101,7 +102,7 @@ struct RootView: View {
     }
 
     private func tabItem(_ target: AppTab, _ icon: String, _ label: String) -> some View {
-        Button { tab = target } label: {
+        Button { withAnimation(.spring(duration: 0.35, bounce: 0.25)) { tab = target } } label: {
             VStack(spacing: 3) {
                 Image(systemName: icon).font(.title3)
                 Text(label).font(.brand(11))
@@ -109,7 +110,13 @@ struct RootView: View {
             .foregroundStyle(tab == target ? Color.white : Color.secondary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
-            .background { if tab == target { Color.clear.glassBackground(Capsule(), tint: .violet) } }
+            .background {
+                if tab == target {
+                    Color.clear.glassBackground(Capsule(), tint: .violet)
+                        .shadow(color: Color.violet.opacity(0.65), radius: 9)
+                        .matchedGeometryEffect(id: "tabGlow", in: tabGlow)
+                }
+            }
         }
         .buttonStyle(.plain)
     }
