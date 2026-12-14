@@ -13,10 +13,10 @@ struct AmbientGlow: View {
                     blob(tone, 0.38, 460,
                          g.size.width * (0.85 + 0.10 * sin(t / 5)),
                          g.size.height * (0.06 + 0.05 * cos(t / 6)))
-                    blob(Color(red: 0.35, green: 0.55, blue: 1.0), 0.24, 420,
+                    blob(Color.neonCyan, 0.20, 420,
                          g.size.width * (0.05 + 0.12 * cos(t / 7)),
                          g.size.height * (0.46 + 0.07 * sin(t / 4)))
-                    blob(Color(red: 0.80, green: 0.30, blue: 0.90), 0.22, 440,
+                    blob(Color.violet, 0.20, 440,
                          g.size.width * (0.92 + 0.08 * sin(t / 6)),
                          g.size.height * (0.88 + 0.05 * cos(t / 5)))
                 }
