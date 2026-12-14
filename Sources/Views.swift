@@ -205,14 +205,14 @@ struct HomeView: View {
         }
     }
 
-    private var backdrop: some View {
-        ZStack {
-            Color.matte
-            RadialGradient(colors: [Color.violet.opacity(0.28), .clear], center: .topTrailing,
-                           startRadius: 0, endRadius: 420)
-        }
-        .ignoresSafeArea()
+    private var tone: Color {
+        let s = stats
+        if s.overdue > 0 { return .coral }
+        if s.month > 0 && s.paid >= s.month { return .mint }
+        return .violet
     }
+
+    private var backdrop: some View { AmbientGlow(tone: tone, animated: effects) }
 
     private var alerts: Int {
         emis.filter { $0.isOverdue || ($0.upcomingDate.map { $0.timeIntervalSinceNow < 3 * 86400 } ?? false) }.count
