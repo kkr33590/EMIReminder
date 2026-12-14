@@ -28,10 +28,11 @@ struct EMIReminderApp: App {
 extension Color {
     static let matte = Color(red: 0.020, green: 0.020, blue: 0.035)
     static let card = Color(red: 0.075, green: 0.070, blue: 0.105)
-    static let hero = Color(red: 0.165, green: 0.145, blue: 0.290)
-    static let violet = Color(red: 0.560, green: 0.520, blue: 1.000)
-    static let mint = Color(red: 0.310, green: 0.840, blue: 0.675)
-    static let coral = Color(red: 1.000, green: 0.420, blue: 0.450)
+    static let hero = Color(red: 0.100, green: 0.070, blue: 0.220)
+    static let violet = Color(red: 0.620, green: 0.360, blue: 1.000)
+    static let neonCyan = Color(red: 0.10, green: 0.92, blue: 1.00)
+    static let mint = Color(red: 0.150, green: 1.000, blue: 0.650)
+    static let coral = Color(red: 1.000, green: 0.250, blue: 0.450)
     static let ink = Color(red: 0.925, green: 0.925, blue: 0.960)
 }
 
@@ -71,7 +72,7 @@ enum LoanType: String, CaseIterable, Identifiable {
         switch self {
         case .personal: .violet
         case .creditCard: Color(red: 0.95, green: 0.35, blue: 0.55)
-        case .home: Color(red: 0.35, green: 0.65, blue: 1.0)
+        case .home: .neonCyan
         case .vehicle: Color(red: 1.0, green: 0.60, blue: 0.30)
         case .gold: Color(red: 0.90, green: 0.75, blue: 0.40)
         case .education: Color(red: 0.30, green: 0.80, blue: 0.90)
