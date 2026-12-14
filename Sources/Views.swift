@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import Aurora
 import UniformTypeIdentifiers
+import PhotosUI
 
 func rupees(_ value: Double) -> String {
     value.formatted(.currency(code: "INR").precision(.fractionLength(0)))
@@ -33,7 +34,7 @@ extension View {
         padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.07)))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.black, lineWidth: 1.5))
     }
 }
 
@@ -96,7 +97,7 @@ struct RootView: View {
         }
         .frame(width: 236)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.12)))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.black, lineWidth: 1.5))
         .padding(.bottom, 84)
         .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
     }
@@ -230,7 +231,6 @@ struct HomeView: View {
             Image(systemName: "calendar.badge.clock").font(.title).foregroundStyle(Color.violet)
                 .frame(width: 44, height: 44)
                 .background(Color.violet.opacity(0.16), in: RoundedRectangle(cornerRadius: 18))
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.violet.opacity(0.35)))
             VStack(alignment: .leading, spacing: 3) {
                 (Text("EMI ") + Text("Reminder").foregroundStyle(Color.violet)).font(.brand(26))
                 Text("Track • Pay • Stay on Track").font(.brand(13)).foregroundStyle(.secondary)
@@ -295,11 +295,7 @@ struct HomeView: View {
                     in: RoundedRectangle(cornerRadius: 26))
         .neonBorder(radius: 26, animated: effects)
 
-        if effects {
-            card.glow(.subtle, cornerRadius: 26)
-        } else {
-            card
-        }
+        card
     }
 
     private func stat(_ title: String, _ value: Double, _ color: Color, _ icon: String) -> some View {
@@ -342,9 +338,7 @@ struct EMICard: View {
             actions
         }
         .panel()
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(
-            LinearGradient(colors: [emi.kind.tint.opacity(0.65), .clear, emi.kind.tint.opacity(0.3)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.black, lineWidth: 1.5))
         .contextMenu {
             Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
         }
@@ -424,9 +418,16 @@ struct EMICard: View {
 
     private var cardFace: some View {
         ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 20)
-                .fill(LinearGradient(colors: [emi.kind.tint.opacity(0.65), Color.matte],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            if let data = emi.cardImage, let photo = UIImage(data: data) {
+                Color.clear.overlay { Image(uiImage: photo).resizable().scaledToFill() }
+                    .overlay(LinearGradient(colors: [.black.opacity(0.15), .black.opacity(0.7)],
+                                            startPoint: .top, endPoint: .bottom))
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+            } else {
+                RoundedRectangle(cornerRadius: 20)
+                    .fill(LinearGradient(colors: [emi.kind.tint.opacity(0.65), Color.matte],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
             VStack(alignment: .leading) {
                 HStack {
                     Text(emi.bank.isEmpty ? emi.name : emi.bank).font(.brand(17)).lineLimit(1)
@@ -654,6 +655,16 @@ struct EMIFormView: View {
     @State private var bank = ""
     @State private var last4 = ""
     @State private var limit: Double?
+    @State private var photoItem: PhotosPickerItem?
+    @State private var cardImage: Data?
+
+    static func compressed(_ data: Data) -> Data? {
+        guard let image = UIImage(data: data) else { return nil }
+        let scale = min(1, 900 / image.size.width)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let resized = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        return resized.jpegData(compressionQuality: 0.8)
+    }
 
     var body: some View {
         NavigationStack {
@@ -680,6 +691,14 @@ struct EMIFormView: View {
                         TextField("Bank name", text: $bank)
                         TextField("Last 4 digits", text: $last4).keyboardType(.numberPad)
                         TextField("Credit limit (₹)", value: $limit, format: .number).keyboardType(.decimalPad)
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            Label(cardImage == nil ? "Choose card photo" : "Change card photo", systemImage: "photo.fill")
+                        }
+                        if let data = cardImage, let photo = UIImage(data: data) {
+                            Image(uiImage: photo).resizable().scaledToFill()
+                                .frame(height: 110).clipShape(RoundedRectangle(cornerRadius: 14))
+                            Button("Remove photo", role: .destructive) { cardImage = nil; photoItem = nil }
+                        }
                     }
                 }
                 .listRowBackground(Color.card)
@@ -700,6 +719,13 @@ struct EMIFormView: View {
             .scrollContentBackground(.hidden)
             .background(Color.matte)
             .navigationTitle(emi == nil ? "Add EMI" : "Edit EMI")
+            .onChange(of: photoItem) { _, item in
+                Task {
+                    if let data = try? await item?.loadTransferable(type: Data.self) {
+                        cardImage = Self.compressed(data)
+                    }
+                }
+            }
             .onAppear {
                 guard let emi else { kind = initialKind; return }
                 name = emi.name
@@ -710,6 +736,7 @@ struct EMIFormView: View {
                 bank = emi.bank
                 last4 = emi.last4
                 limit = emi.limit > 0 ? emi.limit : nil
+                cardImage = emi.cardImage
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -725,11 +752,14 @@ struct EMIFormView: View {
                             emi.bank = bank
                             emi.last4 = String(last4.filter(\.isNumber).prefix(4))
                             emi.limit = limit ?? 0
+                            emi.cardImage = kind == .creditCard ? cardImage : nil
                             emi.paid.removeAll { $0 >= months }
                         } else {
-                            context.insert(EMI(name: name, amount: amount ?? 0, firstDue: firstDue,
-                                               months: months, alreadyPaid: alreadyPaid, type: kind, bank: bank,
-                                               last4: String(last4.filter(\.isNumber).prefix(4)), limit: limit ?? 0))
+                            let created = EMI(name: name, amount: amount ?? 0, firstDue: firstDue,
+                                              months: months, alreadyPaid: alreadyPaid, type: kind, bank: bank,
+                                              last4: String(last4.filter(\.isNumber).prefix(4)), limit: limit ?? 0)
+                            created.cardImage = kind == .creditCard ? cardImage : nil
+                            context.insert(created)
                         }
                         context.commit()
                         dismiss()
