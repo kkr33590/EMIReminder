@@ -12,6 +12,7 @@ struct MonthStat: Identifiable {
 struct ReportsView: View {
     @Query private var emis: [EMI]
     @State private var range = 0
+    @State private var selected: Date?
 
     private var months: [Date] {
         let cal = Calendar.current
@@ -57,15 +58,38 @@ struct ReportsView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    Chart(data) { s in
-                        AreaMark(x: .value("Month", s.id, unit: .month), y: .value("EMI", s.total))
-                            .foregroundStyle(LinearGradient(colors: [Color.violet.opacity(0.4), .clear],
-                                                            startPoint: .top, endPoint: .bottom))
-                        LineMark(x: .value("Month", s.id, unit: .month), y: .value("EMI", s.total))
-                            .foregroundStyle(Color.violet).interpolationMethod(.catmullRom)
-                        PointMark(x: .value("Month", s.id, unit: .month), y: .value("EMI", s.total))
-                            .foregroundStyle(Color.violet)
+                    Chart {
+                        ForEach(data) { s in
+                            AreaMark(x: .value("Month", s.id, unit: .month), y: .value("EMI", s.total),
+                                     series: .value("S", "Total"))
+                                .foregroundStyle(LinearGradient(colors: [Color.neonCyan.opacity(0.35), .clear],
+                                                                startPoint: .top, endPoint: .bottom))
+                                .interpolationMethod(.catmullRom)
+                            LineMark(x: .value("Month", s.id, unit: .month), y: .value("EMI", s.total),
+                                     series: .value("S", "Total"))
+                                .foregroundStyle(LinearGradient(colors: [Color.neonCyan, Color.violet],
+                                                                startPoint: .leading, endPoint: .trailing))
+                                .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .interpolationMethod(.catmullRom)
+                            LineMark(x: .value("Month", s.id, unit: .month), y: .value("EMI", s.paid),
+                                     series: .value("S", "Paid"))
+                                .foregroundStyle(Color.mint)
+                                .lineStyle(StrokeStyle(lineWidth: 2, dash: [4, 4]))
+                            PointMark(x: .value("Month", s.id, unit: .month), y: .value("EMI", s.total))
+                                .foregroundStyle(Color.neonCyan).symbolSize(60)
+                        }
+                        if let sel = selected,
+                           let m = data.first(where: { Calendar.current.isDate($0.id, equalTo: sel, toGranularity: .month) }) {
+                            RuleMark(x: .value("Month", m.id, unit: .month))
+                                .foregroundStyle(Color.white.opacity(0.25))
+                                .annotation(position: .top) {
+                                    Text(rupees(m.total)).font(.brand(13)).padding(6)
+                                        .background(Color.card, in: RoundedRectangle(cornerRadius: 8))
+                                }
+                        }
                     }
+                    .chartXSelection(value: $selected)
+                    .shadow(color: Color.neonCyan.opacity(0.45), radius: 8)
                     .chartXAxis {
                         AxisMarks(values: .stride(by: .month)) { _ in
                             AxisValueLabel(format: .dateTime.month(.abbreviated))
@@ -86,6 +110,7 @@ struct ReportsView: View {
                                     .foregroundStyle(Color.coral)
                             }
                             .frame(width: 130, height: 130)
+                            .shadow(color: Color.violet.opacity(0.55), radius: 8)
                             VStack(alignment: .leading, spacing: 12) {
                                 legend("Paid", paid, .mint)
                                 legend("Pending", max(pending, 0), .violet)
