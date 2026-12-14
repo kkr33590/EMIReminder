@@ -31,8 +31,7 @@ struct RootView: View {
     @AppStorage("faceID") private var faceID = false
     @State private var tab = AppTab.home
     @State private var addKind: LoanType?
-    @State private var showPicker = false
-    @State private var pending: LoanType?
+    @State private var showMenu = false
     @State private var locked = UserDefaults.standard.bool(forKey: "faceID")
 
     private func unlock() {
@@ -42,8 +41,9 @@ struct RootView: View {
     private var bar: some View {
         HStack(spacing: 16) {
             navButton(.home, "house.fill")
-            Button { showPicker = true } label: {
+            Button { withAnimation(.spring(duration: 0.3)) { showMenu.toggle() } } label: {
                 Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(Color.matte)
+                    .rotationEffect(.degrees(showMenu ? 45 : 0))
                     .frame(width: 62, height: 62).background(Color.violet, in: Circle())
             }
             .buttonStyle(.plain)
@@ -51,7 +51,34 @@ struct RootView: View {
         }
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .background(Color.matte)
+        .background(Color.matte.ignoresSafeArea(edges: .bottom))
+    }
+
+    private var menuPanel: some View {
+        let kinds = LoanType.allCases
+        return VStack(spacing: 0) {
+            ForEach(Array(kinds.enumerated()), id: \.element) { index, kind in
+                Button {
+                    withAnimation(.spring(duration: 0.3)) { showMenu = false }
+                    addKind = kind
+                } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: kind.icon).foregroundStyle(kind.tint).frame(width: 26)
+                        Text("Add \(kind.title)").font(.brand(16))
+                        Spacer()
+                    }
+                    .padding(.horizontal, 18).padding(.vertical, 14)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if index < kinds.count - 1 { Divider().overlay(Color.white.opacity(0.08)) }
+            }
+        }
+        .frame(width: 270)
+        .background(Color.card, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.12)))
+        .padding(.bottom, 92)
+        .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
     }
 
     private func navButton(_ target: AppTab, _ icon: String) -> some View {
@@ -65,24 +92,25 @@ struct RootView: View {
     }
 
     var body: some View {
-        Group {
-            switch tab {
-            case .home: HomeView()
-            case .settings: SettingsView()
+        ZStack(alignment: .bottom) {
+            Group {
+                switch tab {
+                case .home: HomeView()
+                case .settings: SettingsView()
+                }
             }
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 78) }
+
+            if showMenu {
+                Color.black.opacity(0.5).ignoresSafeArea()
+                    .onTapGesture { withAnimation(.spring(duration: 0.3)) { showMenu = false } }
+                    .transition(.opacity)
+                menuPanel
+            }
+            bar
         }
-        .safeAreaInset(edge: .bottom) { bar }
         .sensoryFeedback(.selection, trigger: tab)
         .sheet(item: $addKind) { EMIFormView(initialKind: $0) }
-        .sheet(isPresented: $showPicker, onDismiss: {
-            addKind = pending
-            pending = nil
-        }) {
-            TypePicker { pending = $0; showPicker = false }
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-                .presentationBackground(Color.matte)
-        }
         .overlay { if faceID && locked { LockView(unlock: unlock) } }
         .onChange(of: phase, initial: true) { _, new in
             if new == .background && faceID { locked = true }
@@ -472,51 +500,6 @@ struct EMIFormView: View {
                     .disabled(name.isEmpty || (amount ?? 0) <= 0)
                 }
             }
-        }
-    }
-}
-
-struct TypePicker: View {
-    let choose: (LoanType) -> Void
-
-    private func subtitle(_ kind: LoanType) -> String {
-        switch kind {
-        case .personal: "Bank, app or personal loans"
-        case .creditCard: "Card EMIs with bank and limit"
-        case .home: "Housing and property loans"
-        case .vehicle: "Car or bike loans"
-        case .gold: "Loans against gold"
-        }
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Add new EMI").font(.brand(30))
-                Text("Choose what you are paying for").foregroundStyle(.secondary)
-                ForEach(LoanType.allCases) { kind in
-                    Button { choose(kind) } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: kind.icon).font(.title2).foregroundStyle(kind.tint)
-                                .frame(width: 52, height: 52)
-                                .background(kind.tint.opacity(0.18), in: RoundedRectangle(cornerRadius: 16))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(kind.title).font(.brand(19))
-                                Text(subtitle(kind)).font(.brand(13)).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Image(systemName: "chevron.right").foregroundStyle(.secondary)
-                        }
-                        .padding(16)
-                        .background(
-                            LinearGradient(colors: [kind.tint.opacity(0.28), Color.card],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing),
-                            in: RoundedRectangle(cornerRadius: 22))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(20)
         }
     }
 }
