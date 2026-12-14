@@ -7,6 +7,18 @@ func rupees(_ value: Double) -> String {
     value.formatted(.currency(code: "INR").precision(.fractionLength(0)))
 }
 
+extension View {
+    @ViewBuilder
+    func glassBackground<S: Shape>(_ shape: S, tint: Color? = nil) -> some View {
+        if #available(iOS 26.0, *) {
+            let glass = tint.map { Glass.regular.tint($0.opacity(0.45)).interactive() } ?? Glass.regular.interactive()
+            self.glassEffect(glass, in: shape)
+        } else {
+            self.background(.ultraThinMaterial, in: shape)
+        }
+    }
+}
+
 func day(_ date: Date) -> String { date.formatted(.dateTime.day().month(.abbreviated).year()) }
 
 extension ModelContext {
@@ -18,7 +30,7 @@ extension ModelContext {
 
 extension View {
     func panel() -> some View {
-        padding(18)
+        padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.07)))
@@ -45,9 +57,9 @@ struct RootView: View {
             tabItem(.home, "house.fill", "Home")
             tabItem(.reports, "chart.bar.fill", "Reports")
             Button { withAnimation(.spring(duration: 0.3)) { showMenu.toggle() } } label: {
-                Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(Color.matte)
+                Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(.white)
                     .rotationEffect(.degrees(showMenu ? 45 : 0))
-                    .frame(width: 58, height: 58).background(Color.violet, in: Circle())
+                    .frame(width: 50, height: 50).glassBackground(Circle(), tint: .violet)
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 6)
@@ -55,8 +67,7 @@ struct RootView: View {
             tabItem(.more, "ellipsis", "More")
         }
         .padding(8)
-        .background(Color.card, in: Capsule())
-        .overlay(Capsule().stroke(Color.violet.opacity(0.3)))
+        .glassBackground(Capsule())
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(Color.matte.opacity(0.85).ignoresSafeArea(edges: .bottom))
@@ -97,8 +108,8 @@ struct RootView: View {
             }
             .foregroundStyle(tab == target ? Color.white : Color.secondary)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background(tab == target ? Color.violet.opacity(0.35) : Color.clear, in: Capsule())
+            .padding(.vertical, 6)
+            .background { if tab == target { Color.clear.glassBackground(Capsule(), tint: .violet) } }
         }
         .buttonStyle(.plain)
     }
@@ -170,7 +181,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: 10) {
                     header
                     hero
                     loansHeader
@@ -183,8 +194,7 @@ struct HomeView: View {
                     Button { onAdd() } label: {
                         Label("Add New Loan", systemImage: "bolt.fill").font(.brand(18))
                             .frame(maxWidth: .infinity).padding(.vertical, 16)
-                            .background(LinearGradient(colors: [Color.violet, Color(red: 0.55, green: 0.25, blue: 0.95)],
-                                                       startPoint: .leading, endPoint: .trailing), in: Capsule())
+                            .glassBackground(Capsule(), tint: .violet)
                     }
                     .buttonStyle(.plain)
                 }
@@ -211,7 +221,7 @@ struct HomeView: View {
     private var header: some View {
         HStack(spacing: 14) {
             Image(systemName: "calendar.badge.clock").font(.title).foregroundStyle(Color.violet)
-                .frame(width: 62, height: 62)
+                .frame(width: 50, height: 50)
                 .background(Color.violet.opacity(0.16), in: RoundedRectangle(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.violet.opacity(0.35)))
             VStack(alignment: .leading, spacing: 3) {
@@ -221,8 +231,7 @@ struct HomeView: View {
             Spacer()
             Image(systemName: "bell").font(.title3)
                 .frame(width: 52, height: 52)
-                .background(Color.card, in: Circle())
-                .overlay(Circle().stroke(Color.white.opacity(0.08)))
+                .glassBackground(Circle())
                 .overlay(alignment: .topTrailing) {
                     if alerts > 0 {
                         Text("\(alerts)").font(.brand(11)).padding(6)
@@ -249,7 +258,7 @@ struct HomeView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Total EMI this month").font(.brand(15)).foregroundStyle(.secondary)
-                    Text(rupees(s.month)).font(.brand(42)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(rupees(s.month)).font(.brand(36)).lineLimit(1).minimumScaleFactor(0.6)
                     Capsule().fill(Color.white.opacity(0.1)).frame(height: 7)
                         .overlay(alignment: .leading) {
                             GeometryReader { g in
@@ -362,7 +371,7 @@ struct EMICard: View {
     private var loanHeader: some View {
         HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title2).foregroundStyle(.white)
-                .frame(width: 62, height: 62)
+                .frame(width: 50, height: 50)
                 .background(LinearGradient(colors: [emi.kind.tint, emi.kind.tint.opacity(0.45)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 18))
@@ -411,7 +420,7 @@ struct EMICard: View {
             }
             .padding(16)
         }
-        .frame(height: 190)
+        .frame(height: 166)
     }
 
     @ViewBuilder private var actions: some View {
@@ -441,7 +450,7 @@ struct EMICard: View {
         } label: {
             Text(title).font(.brand(15)).foregroundStyle(color)
                 .frame(maxWidth: .infinity).padding(.vertical, 10)
-                .background(color.opacity(0.16), in: Capsule())
+                .glassBackground(Capsule(), tint: color)
         }
         .buttonStyle(.plain)
     }
@@ -496,7 +505,7 @@ struct DetailView: View {
         let tone = emi.isOverdue ? Color.coral : Color.mint
         return HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title).foregroundStyle(.white)
-                .frame(width: 70, height: 70)
+                .frame(width: 58, height: 58)
                 .background(LinearGradient(colors: [emi.kind.tint, emi.kind.tint.opacity(0.45)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 20))
@@ -540,14 +549,14 @@ struct DetailView: View {
                     Text("Paid EMIs").font(.brand(11)).foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 118, height: 118)
+            .frame(width: 100, height: 100)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Balance").font(.brand(12)).foregroundStyle(.secondary)
                 Text(rupees(emi.amount * Double(emi.months - emi.paid.count))).font(.brand(22))
                 Button { schedule = true } label: {
                     Text("View Schedule").font(.brand(14)).foregroundStyle(Color.violet)
                         .padding(.horizontal, 16).padding(.vertical, 9)
-                        .overlay(Capsule().stroke(Color.violet))
+                        .glassBackground(Capsule(), tint: .violet)
                 }
             }
             Spacer(minLength: 0)
@@ -559,7 +568,7 @@ struct DetailView: View {
         Button(action: run) {
             Label(title, systemImage: icon).font(.brand(15)).foregroundStyle(color)
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(color.opacity(0.16), in: Capsule())
+                .glassBackground(Capsule(), tint: color)
         }
         .buttonStyle(.plain)
     }
