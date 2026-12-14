@@ -20,7 +20,7 @@ struct EMIReminderApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { RootView().environment(\.font, .brand(17)).preferredColorScheme(.dark).foregroundStyle(Color.ink).tint(.violet) }
+        WindowGroup { RootView().environment(\.font, .brand(17)).preferredColorScheme(.dark).dynamicTypeSize(.small).foregroundStyle(Color.ink).tint(.violet) }
             .modelContainer(for: EMI.self)
     }
 }
