@@ -30,7 +30,7 @@ extension ModelContext {
 
 extension View {
     func panel() -> some View {
-        padding(14)
+        padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.07)))
@@ -59,14 +59,14 @@ struct RootView: View {
             Button { withAnimation(.spring(duration: 0.3)) { showMenu.toggle() } } label: {
                 Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(.white)
                     .rotationEffect(.degrees(showMenu ? 45 : 0))
-                    .frame(width: 50, height: 50).glassBackground(Circle(), tint: .violet)
+                    .frame(width: 44, height: 44).glassBackground(Circle(), tint: .violet)
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 6)
             tabItem(.settings, "gearshape.fill", "Settings")
             tabItem(.more, "ellipsis", "More")
         }
-        .padding(8)
+        .padding(6)
         .glassBackground(Capsule())
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -86,17 +86,17 @@ struct RootView: View {
                         Text("Add \(kind.title)").font(.brand(16))
                         Spacer()
                     }
-                    .padding(.horizontal, 18).padding(.vertical, 14)
+                    .padding(.horizontal, 16).padding(.vertical, 11)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 if index < kinds.count - 1 { Divider().overlay(Color.white.opacity(0.08)) }
             }
         }
-        .frame(width: 270)
+        .frame(width: 236)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.12)))
-        .padding(.bottom, 100)
+        .padding(.bottom, 84)
         .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
     }
 
@@ -124,7 +124,7 @@ struct RootView: View {
                 case .more: MoreView()
                 }
             }
-            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 88) }
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 74) }
 
             if showMenu {
                 Color.black.opacity(0.5).ignoresSafeArea()
@@ -181,7 +181,7 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 10) {
+                VStack(spacing: 8) {
                     header
                     hero
                     loansHeader
@@ -193,7 +193,7 @@ struct HomeView: View {
                     }
                     Button { onAdd() } label: {
                         Label("Add New Loan", systemImage: "bolt.fill").font(.brand(18))
-                            .frame(maxWidth: .infinity).padding(.vertical, 16)
+                            .frame(maxWidth: .infinity).padding(.vertical, 12)
                             .glassBackground(Capsule(), tint: .violet)
                     }
                     .buttonStyle(.plain)
@@ -221,7 +221,7 @@ struct HomeView: View {
     private var header: some View {
         HStack(spacing: 14) {
             Image(systemName: "calendar.badge.clock").font(.title).foregroundStyle(Color.violet)
-                .frame(width: 50, height: 50)
+                .frame(width: 44, height: 44)
                 .background(Color.violet.opacity(0.16), in: RoundedRectangle(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.violet.opacity(0.35)))
             VStack(alignment: .leading, spacing: 3) {
@@ -230,7 +230,7 @@ struct HomeView: View {
             }
             Spacer()
             Image(systemName: "bell").font(.title3)
-                .frame(width: 52, height: 52)
+                .frame(width: 44, height: 44)
                 .glassBackground(Circle())
                 .overlay(alignment: .topTrailing) {
                     if alerts > 0 {
@@ -270,13 +270,13 @@ struct HomeView: View {
                         }
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "calendar.badge.clock").font(.system(size: 52)).foregroundStyle(Color.violet)
+                Image(systemName: "calendar.badge.clock").font(.system(size: 42)).foregroundStyle(Color.violet)
             }
             HStack {
                 stat("Paid", s.paid, .mint, "checkmark.circle.fill")
-                Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 60)
+                Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 48)
                 stat("Pending", s.month - s.paid, .violet, "clock.fill")
-                Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 60)
+                Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 48)
                 stat("Overdue", s.overdue, .coral, "exclamationmark.circle.fill")
             }
             .padding(.vertical, 14)
@@ -291,7 +291,7 @@ struct HomeView: View {
             .padding(14)
             .background(Color.white.opacity(0.06), in: Capsule())
         }
-        .padding(18)
+        .padding(14)
         .background(LinearGradient(colors: [Color.hero, Color.card], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 26))
         .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.violet.opacity(0.35)))
@@ -371,7 +371,7 @@ struct EMICard: View {
     private var loanHeader: some View {
         HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title2).foregroundStyle(.white)
-                .frame(width: 50, height: 50)
+                .frame(width: 44, height: 44)
                 .background(LinearGradient(colors: [emi.kind.tint, emi.kind.tint.opacity(0.45)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 18))
@@ -420,7 +420,7 @@ struct EMICard: View {
             }
             .padding(16)
         }
-        .frame(height: 166)
+        .frame(height: 150)
     }
 
     @ViewBuilder private var actions: some View {
@@ -505,7 +505,7 @@ struct DetailView: View {
         let tone = emi.isOverdue ? Color.coral : Color.mint
         return HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title).foregroundStyle(.white)
-                .frame(width: 58, height: 58)
+                .frame(width: 50, height: 50)
                 .background(LinearGradient(colors: [emi.kind.tint, emi.kind.tint.opacity(0.45)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 20))
@@ -549,7 +549,7 @@ struct DetailView: View {
                     Text("Paid EMIs").font(.brand(11)).foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 100, height: 100)
+            .frame(width: 88, height: 88)
             VStack(alignment: .leading, spacing: 10) {
                 Text("Balance").font(.brand(12)).foregroundStyle(.secondary)
                 Text(rupees(emi.amount * Double(emi.months - emi.paid.count))).font(.brand(22))
