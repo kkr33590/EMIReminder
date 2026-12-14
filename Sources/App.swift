@@ -93,6 +93,7 @@ final class EMI {
     var last4: String = ""
     var limit: Double = 0
     var remind: Bool = true
+    @Attribute(.externalStorage) var cardImage: Data?
 
     var kind: LoanType { LoanType(rawValue: type) ?? .personal }
 
