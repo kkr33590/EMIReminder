@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import Aurora
+import UniformTypeIdentifiers
 
 func rupees(_ value: Double) -> String {
     value.formatted(.currency(code: "INR").precision(.fractionLength(0)))
@@ -24,7 +25,7 @@ extension View {
     }
 }
 
-enum AppTab { case home, settings }
+enum AppTab { case home, reports, settings, more }
 
 struct RootView: View {
     @Environment(\.modelContext) private var context
@@ -40,19 +41,25 @@ struct RootView: View {
     }
 
     private var bar: some View {
-        HStack(spacing: 16) {
-            navButton(.home, "house.fill")
+        HStack(spacing: 0) {
+            tabItem(.home, "house.fill", "Home")
+            tabItem(.reports, "chart.bar.fill", "Reports")
             Button { withAnimation(.spring(duration: 0.3)) { showMenu.toggle() } } label: {
                 Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(Color.matte)
                     .rotationEffect(.degrees(showMenu ? 45 : 0))
-                    .frame(width: 62, height: 62).background(Color.violet, in: Circle())
+                    .frame(width: 58, height: 58).background(Color.violet, in: Circle())
             }
             .buttonStyle(.plain)
-            navButton(.settings, "gearshape.fill")
+            .padding(.horizontal, 6)
+            tabItem(.settings, "gearshape.fill", "Settings")
+            tabItem(.more, "ellipsis", "More")
         }
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .background(Color.matte.ignoresSafeArea(edges: .bottom))
+        .padding(8)
+        .background(Color.card, in: Capsule())
+        .overlay(Capsule().stroke(Color.violet.opacity(0.3)))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color.matte.opacity(0.85).ignoresSafeArea(edges: .bottom))
     }
 
     private var menuPanel: some View {
@@ -78,16 +85,20 @@ struct RootView: View {
         .frame(width: 270)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.12)))
-        .padding(.bottom, 92)
+        .padding(.bottom, 100)
         .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
     }
 
-    private func navButton(_ target: AppTab, _ icon: String) -> some View {
+    private func tabItem(_ target: AppTab, _ icon: String, _ label: String) -> some View {
         Button { tab = target } label: {
-            Image(systemName: icon).font(.title3)
-                .foregroundStyle(tab == target ? Color.violet : Color.secondary)
-                .frame(width: 54, height: 54)
-                .background(tab == target ? Color.violet.opacity(0.18) : Color.card, in: Circle())
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.title3)
+                Text(label).font(.brand(11))
+            }
+            .foregroundStyle(tab == target ? Color.white : Color.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .background(tab == target ? Color.violet.opacity(0.35) : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
     }
@@ -96,11 +107,13 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             Group {
                 switch tab {
-                case .home: HomeView()
+                case .home: HomeView(onAdd: { withAnimation(.spring(duration: 0.3)) { showMenu = true } })
+                case .reports: ReportsView()
                 case .settings: SettingsView()
+                case .more: MoreView()
                 }
             }
-            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 78) }
+            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 88) }
 
             if showMenu {
                 Color.black.opacity(0.5).ignoresSafeArea()
@@ -124,6 +137,7 @@ struct RootView: View {
 }
 
 struct HomeView: View {
+    var onAdd: () -> Void = {}
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query private var emis: [EMI]
     @AppStorage("auroraEffects") private var aurora = true
@@ -166,6 +180,13 @@ struct HomeView: View {
                     ForEach(sorted) { emi in
                         EMICard(emi: emi)
                     }
+                    Button { onAdd() } label: {
+                        Label("Add New Loan", systemImage: "bolt.fill").font(.brand(18))
+                            .frame(maxWidth: .infinity).padding(.vertical, 16)
+                            .background(LinearGradient(colors: [Color.violet, Color(red: 0.55, green: 0.25, blue: 0.95)],
+                                                       startPoint: .leading, endPoint: .trailing), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(16)
             }
@@ -432,35 +453,129 @@ struct DetailView: View {
     let emi: EMI
     @State private var confirmDelete = false
     @State private var editing = false
+    @State private var schedule = false
 
     var body: some View {
-        List {
-            Section("Summary") {
-                LabeledContent("Type", value: emi.kind.title)
-                LabeledContent("Monthly EMI", value: rupees(emi.amount))
-                LabeledContent("Paid so far", value: rupees(emi.amount * Double(emi.paid.count)))
-                LabeledContent("Balance", value: rupees(emi.amount * Double(emi.months - emi.paid.count)))
-                LabeledContent("First EMI", value: day(emi.firstDue))
-                LabeledContent("Next EMI", value: emi.upcomingDate.map { day($0) } ?? "None")
-                LabeledContent("Last EMI", value: day(emi.dueDate(emi.months - 1)))
+        ScrollView {
+            VStack(spacing: 14) {
+                header
+                HStack(spacing: 12) {
+                    tile("calendar", "Next EMI", emi.upcomingDate.map { day($0) } ?? "None")
+                    tile("indianrupeesign.circle.fill", "EMI Amount", rupees(emi.amount))
+                }
+                progress
+                HStack(spacing: 12) {
+                    action(emi.nextIndex == nil ? "All paid" : "Mark as Paid", "checkmark.circle.fill", .mint) {
+                        if let i = emi.nextIndex { emi.paid.append(i); context.commit() }
+                    }
+                    action(emi.remind ? "Reminder On" : "Reminder Off", emi.remind ? "bell.fill" : "bell.slash.fill", .violet) {
+                        emi.remind.toggle()
+                        context.commit()
+                    }
+                }
+                action("Delete this loan", "trash", .coral) { confirmDelete = true }
             }
-            .listRowBackground(Color.card)
+            .padding(16)
+        }
+        .background(Color.matte)
+        .navigationTitle("Loan Details")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button { editing = true } label: { Image(systemName: "pencil") } }
+        .sheet(isPresented: $editing) { EMIFormView(emi: emi) }
+        .sheet(isPresented: $schedule) { ScheduleView(emi: emi) }
+        .confirmationDialog("Delete this EMI?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                dismiss()
+                context.delete(emi)
+                context.commit()
+            }
+        }
+    }
 
-            Section {
-                Button(role: .destructive) { confirmDelete = true } label: {
-                    Label("Delete this loan", systemImage: "trash").foregroundStyle(Color.coral)
+    private var header: some View {
+        let tone = emi.isOverdue ? Color.coral : Color.mint
+        return HStack(spacing: 14) {
+            Image(systemName: emi.kind.icon).font(.title).foregroundStyle(.white)
+                .frame(width: 70, height: 70)
+                .background(LinearGradient(colors: [emi.kind.tint, emi.kind.tint.opacity(0.45)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 20))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(emi.name).font(.brand(22)).lineLimit(1)
+                Text(emi.kind.title).font(.brand(14)).foregroundStyle(.secondary)
+                Text(rupees(emi.amount)).font(.brand(28))
+            }
+            Spacer(minLength: 4)
+            Text(emi.nextIndex == nil ? "Closed" : emi.isOverdue ? "Overdue" : "Active")
+                .font(.brand(13)).foregroundStyle(tone)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(tone.opacity(0.16), in: Capsule())
+        }
+        .panel()
+    }
+
+    private func tile(_ icon: String, _ title: String, _ value: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.title3).foregroundStyle(Color.violet)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.brand(12)).foregroundStyle(.secondary)
+                Text(value).font(.brand(15)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 0)
+        }
+        .panel()
+    }
+
+    private var progress: some View {
+        let ratio = Double(emi.paid.count) / Double(max(emi.months, 1))
+        return HStack(spacing: 18) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.1), lineWidth: 10)
+                Circle().trim(from: 0, to: ratio)
+                    .stroke(LinearGradient(colors: [Color.mint, Color.violet], startPoint: .top, endPoint: .bottom),
+                            style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                VStack(spacing: 2) {
+                    Text("\(emi.paid.count)/\(emi.months)").font(.brand(22))
+                    Text("Paid EMIs").font(.brand(11)).foregroundStyle(.secondary)
                 }
             }
-            .listRowBackground(Color.card)
+            .frame(width: 118, height: 118)
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Balance").font(.brand(12)).foregroundStyle(.secondary)
+                Text(rupees(emi.amount * Double(emi.months - emi.paid.count))).font(.brand(22))
+                Button { schedule = true } label: {
+                    Text("View Schedule").font(.brand(14)).foregroundStyle(Color.violet)
+                        .padding(.horizontal, 16).padding(.vertical, 9)
+                        .overlay(Capsule().stroke(Color.violet))
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .panel()
+    }
 
-            Section("Installments (tap to mark)") {
+    private func action(_ title: String, _ icon: String, _ color: Color, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Label(title, systemImage: icon).font(.brand(15)).foregroundStyle(color)
+                .frame(maxWidth: .infinity).padding(.vertical, 14)
+                .background(color.opacity(0.16), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct ScheduleView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    let emi: EMI
+
+    var body: some View {
+        NavigationStack {
+            List {
                 ForEach(0..<emi.months, id: \.self) { i in
                     Button {
-                        if emi.paid.contains(i) {
-                            emi.paid.removeAll { $0 == i }
-                        } else {
-                            emi.paid.append(i)
-                        }
+                        if emi.paid.contains(i) { emi.paid.removeAll { $0 == i } } else { emi.paid.append(i) }
                         context.commit()
                     } label: {
                         HStack {
@@ -473,27 +588,13 @@ struct DetailView: View {
                     }
                     .tint(.primary)
                 }
+                .listRowBackground(Color.card)
             }
-            .listRowBackground(Color.card)
-
-        }
-        .scrollContentBackground(.hidden)
-        .background(Color.matte)
-        .navigationTitle(emi.name)
-        .toolbar {
-            ToolbarItemGroup {
-                Button { editing = true } label: { Image(systemName: "pencil") }
-                Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }
-                    .tint(.coral)
-            }
-        }
-        .sheet(isPresented: $editing) { EMIFormView(emi: emi) }
-        .confirmationDialog("Delete this EMI?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                dismiss()
-                context.delete(emi)
-                context.commit()
-            }
+            .scrollContentBackground(.hidden)
+            .background(Color.matte)
+            .navigationTitle("Schedule")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() } }
         }
     }
 }
@@ -517,8 +618,22 @@ struct EMIFormView: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Type", selection: $kind) {
-                        ForEach(LoanType.allCases) { Label($0.title, systemImage: $0.icon).tag($0) }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+                        ForEach(LoanType.allCases) { k in
+                            Button { kind = k } label: {
+                                VStack(spacing: 6) {
+                                    Image(systemName: k.icon).font(.title2)
+                                    Text(k.title.replacingOccurrences(of: " Loan", with: "")).font(.brand(12))
+                                }
+                                .foregroundStyle(kind == k ? Color.white : k.tint)
+                                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .background(kind == k ? k.tint.opacity(0.45) : k.tint.opacity(0.12),
+                                            in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14)
+                                    .stroke(kind == k ? k.tint : Color.clear))
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     if kind == .creditCard {
                         TextField("Bank name", text: $bank)
@@ -620,6 +735,11 @@ struct SettingsView: View {
     @AppStorage("remind3") private var r3 = true
     @AppStorage("remind1") private var r1 = false
     @AppStorage("remind0") private var r0 = true
+    @AppStorage("notifications") private var notif = true
+    @Query private var emis: [EMI]
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var message: String?
 
     private var timeBinding: Binding<Date> {
         Binding {
@@ -642,6 +762,21 @@ struct SettingsView: View {
         }
     }
 
+    private func restore(_ result: Result<URL, Error>) {
+        guard case .success(let url) = result, url.startAccessingSecurityScopedResource() else { return }
+        defer { url.stopAccessingSecurityScopedResource() }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let data = try? Data(contentsOf: url),
+              let items = try? decoder.decode([BackupItem].self, from: data) else {
+            message = "This is not a valid backup file."
+            return
+        }
+        items.forEach { context.insert($0.makeEMI()) }
+        context.commit()
+        message = "Restored \(items.count) loans. They were added to your existing list."
+    }
+
     private func row(_ title: String, _ icon: String, _ color: Color) -> some View {
         HStack(spacing: 12) { Badge(icon: icon, color: color); Text(title) }
     }
@@ -658,6 +793,7 @@ struct SettingsView: View {
                     DatePicker(selection: timeBinding, displayedComponents: .hourAndMinute) {
                         row("Reminder time", "clock.fill", .violet)
                     }
+                    Toggle(isOn: $notif) { row("Notifications", "bell.fill", .orange) }
                     Toggle(isOn: $r7) { row("7 days before", "bell.fill", .orange) }
                     Toggle(isOn: $r3) { row("3 days before", "bell.fill", .orange) }
                     Toggle(isOn: $r1) { row("1 day before", "bell.fill", .orange) }
@@ -679,6 +815,12 @@ struct SettingsView: View {
                 }
                 .listRowBackground(Color.card)
 
+                Section("Data Backup") {
+                    Button { exporting = true } label: { row("Export backup", "square.and.arrow.up.fill", .blue) }
+                    Button { importing = true } label: { row("Restore from backup", "square.and.arrow.down.fill", .mint) }
+                }
+                .listRowBackground(Color.card)
+
                 Section("About") {
                     LabeledContent { Text("1.0") } label: { row("Version", "info.circle.fill", .blue) }
                     LabeledContent {
@@ -690,7 +832,13 @@ struct SettingsView: View {
             .scrollContentBackground(.hidden)
             .background(Color.matte)
             .navigationTitle("Settings")
-            .onChange(of: "\(minutes)\(r7)\(r3)\(r1)\(r0)") { context.commit() }
+            .fileExporter(isPresented: $exporting, document: BackupFile(items: emis.map(BackupItem.init)),
+                          contentType: .json, defaultFilename: "EMI-Backup") { _ in }
+            .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { restore($0) }
+            .alert("Backup", isPresented: Binding(get: { message != nil }, set: { _ in message = nil })) {
+                Button("OK") {}
+            } message: { Text(message ?? "") }
+            .onChange(of: "\(minutes)\(r7)\(r3)\(r1)\(r0)\(notif)") { context.commit() }
         }
     }
 }
