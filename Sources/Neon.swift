@@ -2,7 +2,7 @@ import SwiftUI
 
 struct NeonBar: View {
     var value: Double
-    var colors: [Color] = [.neonCyan, .neonPink]
+    var colors: [Color] = [.neonCyan, .violet]
     var height: CGFloat = 7
 
     var body: some View {
@@ -40,7 +40,7 @@ struct NeonBorder: ViewModifier {
 
 extension View {
     func neonBorder(radius: CGFloat = 22, animated: Bool = true) -> some View {
-        modifier(NeonBorder(radius: radius, colors: [.neonCyan, .violet, .neonPink], animated: animated))
+        modifier(NeonBorder(radius: radius, colors: [.neonCyan, .violet], animated: animated))
     }
 }
 
