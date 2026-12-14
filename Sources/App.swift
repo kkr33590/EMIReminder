@@ -26,8 +26,8 @@ struct EMIReminderApp: App {
 }
 
 extension Color {
-    static let matte = Color(red: 0.055, green: 0.059, blue: 0.075)
-    static let card = Color(red: 0.102, green: 0.106, blue: 0.133)
+    static let matte = Color(red: 0.020, green: 0.020, blue: 0.035)
+    static let card = Color(red: 0.075, green: 0.070, blue: 0.105)
     static let hero = Color(red: 0.165, green: 0.145, blue: 0.290)
     static let violet = Color(red: 0.560, green: 0.520, blue: 1.000)
     static let mint = Color(red: 0.310, green: 0.840, blue: 0.675)
