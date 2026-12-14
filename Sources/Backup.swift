@@ -12,11 +12,12 @@ struct BackupItem: Codable {
     var last4: String
     var limit: Double
     var remind: Bool
+    var image: Data?
 
     init(_ emi: EMI) {
         name = emi.name; amount = emi.amount; firstDue = emi.firstDue; months = emi.months
         paid = emi.paid; type = emi.type; bank = emi.bank; last4 = emi.last4
-        limit = emi.limit; remind = emi.remind
+        limit = emi.limit; remind = emi.remind; image = emi.cardImage
     }
 
     func makeEMI() -> EMI {
@@ -24,6 +25,7 @@ struct BackupItem: Codable {
                       type: LoanType(rawValue: type) ?? .personal, bank: bank, last4: last4, limit: limit)
         emi.paid = paid
         emi.remind = remind
+        emi.cardImage = image
         return emi
     }
 }
