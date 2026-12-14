@@ -20,6 +20,7 @@ extension View {
         padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.07)))
     }
 }
 
@@ -156,7 +157,9 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
+                    header
                     hero
+                    loansHeader
                     if emis.isEmpty {
                         Text("Tap + to add your first EMI").foregroundStyle(.secondary).padding(40)
                     }
@@ -166,43 +169,117 @@ struct HomeView: View {
                 }
                 .padding(16)
             }
-            .background(Color.matte)
-            .navigationTitle("EMI Reminder")
+            .background(backdrop)
+            .toolbar(.hidden, for: .navigationBar)
         }
+    }
+
+    private var backdrop: some View {
+        ZStack {
+            Color.matte
+            RadialGradient(colors: [Color.violet.opacity(0.28), .clear], center: .topTrailing,
+                           startRadius: 0, endRadius: 420)
+        }
+        .ignoresSafeArea()
+    }
+
+    private var alerts: Int {
+        emis.filter { $0.isOverdue || ($0.upcomingDate.map { $0.timeIntervalSinceNow < 3 * 86400 } ?? false) }.count
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "calendar.badge.clock").font(.title).foregroundStyle(Color.violet)
+                .frame(width: 62, height: 62)
+                .background(Color.violet.opacity(0.16), in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.violet.opacity(0.35)))
+            VStack(alignment: .leading, spacing: 3) {
+                (Text("EMI ") + Text("Reminder").foregroundStyle(Color.violet)).font(.brand(26))
+                Text("Track • Pay • Stay on Track").font(.brand(13)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "bell").font(.title3)
+                .frame(width: 52, height: 52)
+                .background(Color.card, in: Circle())
+                .overlay(Circle().stroke(Color.white.opacity(0.08)))
+                .overlay(alignment: .topTrailing) {
+                    if alerts > 0 {
+                        Text("\(alerts)").font(.brand(11)).padding(6)
+                            .background(Color.coral, in: Circle()).offset(x: 3, y: -3)
+                    }
+                }
+        }
+    }
+
+    private var loansHeader: some View {
+        HStack {
+            RoundedRectangle(cornerRadius: 3).fill(Color.violet).frame(width: 5, height: 26)
+            Text("My Loans").font(.brand(20))
+            Spacer()
+            Text("\(emis.count) Loans").font(.brand(14)).foregroundStyle(Color.violet)
+        }
+        .padding(.top, 6)
     }
 
     @ViewBuilder private var hero: some View {
         let s = stats
-        let card = VStack(alignment: .leading, spacing: 12) {
-            Text("Total EMI this month").font(.brand(15)).foregroundStyle(.secondary)
-            Text(rupees(s.month)).font(.brand(46))
-            ProgressView(value: s.month > 0 ? s.paid / s.month : 0).tint(.mint)
-            HStack {
-                stat("Paid", s.paid, .mint)
-                Spacer()
-                stat("Pending", s.month - s.paid, .violet)
-                Spacer()
-                stat("Overdue", s.overdue, .coral)
+        let ratio = s.month > 0 ? s.paid / s.month : 0
+        let card = VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Total EMI this month").font(.brand(15)).foregroundStyle(.secondary)
+                    Text(rupees(s.month)).font(.brand(42)).lineLimit(1).minimumScaleFactor(0.6)
+                    Capsule().fill(Color.white.opacity(0.1)).frame(height: 7)
+                        .overlay(alignment: .leading) {
+                            GeometryReader { g in
+                                Capsule()
+                                    .fill(LinearGradient(colors: [Color.violet, Color(red: 0.4, green: 0.6, blue: 1)],
+                                                         startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: g.size.width * ratio)
+                            }
+                        }
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "calendar.badge.clock").font(.system(size: 52)).foregroundStyle(Color.violet)
             }
-            Divider()
-            Text("Total loan balance \(rupees(s.balance))").font(.brand(13)).foregroundStyle(.secondary)
+            HStack {
+                stat("Paid", s.paid, .mint, "checkmark.circle.fill")
+                Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 60)
+                stat("Pending", s.month - s.paid, .violet, "clock.fill")
+                Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 60)
+                stat("Overdue", s.overdue, .coral, "exclamationmark.circle.fill")
+            }
+            .padding(.vertical, 14)
+            .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 18))
+            HStack {
+                Image(systemName: "scalemass.fill")
+                Text("Total Loan Balance").foregroundStyle(.secondary)
+                Spacer()
+                Text(rupees(s.balance)).font(.brand(17))
+            }
+            .font(.brand(14))
+            .padding(14)
+            .background(Color.white.opacity(0.06), in: Capsule())
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.hero, in: RoundedRectangle(cornerRadius: 22))
+        .padding(18)
+        .background(LinearGradient(colors: [Color.hero, Color.card], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 26))
+        .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.violet.opacity(0.35)))
 
         if effects {
-            card.glow(.subtle, cornerRadius: 22)
+            card.glow(.subtle, cornerRadius: 26)
         } else {
             card
         }
     }
 
-    private func stat(_ title: String, _ value: Double, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.brand(12)).foregroundStyle(color)
+    private func stat(_ title: String, _ value: Double, _ color: Color, _ icon: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon).font(.title2).foregroundStyle(color)
+            Text(title).font(.brand(14)).foregroundStyle(color)
             Text(rupees(value)).font(.brand(16))
         }
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -222,9 +299,9 @@ struct EMICard: View {
     let emi: EMI
     @State private var confirmDelete = false
 
-    private var status: (text: String, color: Color) {
-        if emi.nextIndex == nil { return ("Closed", .mint) }
-        return emi.isOverdue ? ("Overdue", .coral) : ("Active", .violet)
+    private var status: (text: String, color: Color, icon: String) {
+        if emi.nextIndex == nil { return ("Closed", .mint, "checkmark.seal.fill") }
+        return emi.isOverdue ? ("Overdue", .coral, "exclamationmark.circle.fill") : ("Active", .mint, "checkmark.circle.fill")
     }
 
     var body: some View {
@@ -262,21 +339,25 @@ struct EMICard: View {
     }
 
     private var loanHeader: some View {
-        HStack(spacing: 12) {
-            Image(systemName: emi.kind.icon)
-                .font(.title3).foregroundStyle(emi.kind.tint)
-                .frame(width: 46, height: 46)
-                .background(emi.kind.tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
-            VStack(alignment: .leading, spacing: 3) {
-                Text(emi.name).font(.brand(18)).lineLimit(1)
-                Text(emi.kind.title).font(.brand(12)).foregroundStyle(emi.kind.tint)
-                Text(nextText).font(.brand(12)).foregroundStyle(.secondary)
+        HStack(spacing: 14) {
+            Image(systemName: emi.kind.icon).font(.title2).foregroundStyle(.white)
+                .frame(width: 62, height: 62)
+                .background(LinearGradient(colors: [emi.kind.tint, emi.kind.tint.opacity(0.45)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: 18))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(emi.name).font(.brand(19)).lineLimit(1)
+                Text(emi.kind.title).font(.brand(14)).foregroundStyle(.secondary)
+                Label(nextText, systemImage: "calendar").font(.brand(12)).foregroundStyle(.secondary)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(rupees(emi.amount)).font(.brand(20))
-                Text(status.text).font(.brand(12)).foregroundStyle(status.color)
+            Spacer(minLength: 4)
+            VStack(alignment: .trailing, spacing: 6) {
+                Text(rupees(emi.amount)).font(.brand(21))
+                Label(status.text, systemImage: status.icon).font(.brand(12)).foregroundStyle(status.color)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(status.color.opacity(0.16), in: Capsule())
             }
+            Image(systemName: "chevron.right").foregroundStyle(.secondary)
         }
     }
 
