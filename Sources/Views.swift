@@ -220,7 +220,7 @@ struct HomeView: View {
         return .violet
     }
 
-    private var backdrop: some View { AmbientGlow(tone: tone, animated: effects) }
+    private var backdrop: some View { Color.black.ignoresSafeArea() }
 
     private var alerts: Int {
         emis.filter { $0.isOverdue || ($0.upcomingDate.map { $0.timeIntervalSinceNow < 3 * 86400 } ?? false) }.count
@@ -397,7 +397,7 @@ struct EMICard: View {
         HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title2).foregroundStyle(.white)
                 .frame(width: 44, height: 44)
-                .background(LinearGradient(colors: [emi.kind.tint, emi.kind.tint.opacity(0.45)],
+                .background(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.09)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 18))
             VStack(alignment: .leading, spacing: 4) {
@@ -425,7 +425,7 @@ struct EMICard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 20))
             } else {
                 RoundedRectangle(cornerRadius: 20)
-                    .fill(LinearGradient(colors: [emi.kind.tint.opacity(0.65), Color.matte],
+                    .fill(LinearGradient(colors: [Color(white: 0.16), Color.black],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
             }
             VStack(alignment: .leading) {
@@ -538,7 +538,7 @@ struct DetailView: View {
         return HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title).foregroundStyle(.white)
                 .frame(width: 50, height: 50)
-                .background(LinearGradient(colors: [emi.kind.tint, emi.kind.tint.opacity(0.45)],
+                .background(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.09)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 20))
             VStack(alignment: .leading, spacing: 4) {
@@ -791,9 +791,9 @@ struct Badge: View {
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: 14, weight: .semibold)).foregroundStyle(color)
+            .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(white: 0.85))
             .frame(width: 30, height: 30)
-            .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
