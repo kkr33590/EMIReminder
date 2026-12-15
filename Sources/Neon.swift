@@ -2,7 +2,7 @@ import SwiftUI
 
 struct NeonBar: View {
     var value: Double
-    var colors: [Color] = [.neonCyan, .violet]
+    var colors: [Color] = []
     var height: CGFloat = 7
 
     var body: some View {
@@ -11,9 +11,8 @@ struct NeonBar: View {
             .overlay(alignment: .leading) {
                 GeometryReader { g in
                     Capsule()
-                        .fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
+                        .fill(Color(white: 0.72))
                         .frame(width: ratio > 0 ? max(g.size.width * ratio, height) : 0, height: height)
-                        .shadow(color: (colors.last ?? .clear).opacity(0.8), radius: 6)
                 }
             }
             .animation(.spring(duration: 0.6), value: ratio)
