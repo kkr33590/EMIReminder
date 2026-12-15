@@ -26,13 +26,13 @@ struct EMIReminderApp: App {
 }
 
 extension Color {
-    static let matte = Color(red: 0.020, green: 0.020, blue: 0.035)
-    static let card = Color(red: 0.075, green: 0.070, blue: 0.105)
-    static let hero = Color(red: 0.100, green: 0.070, blue: 0.220)
-    static let violet = Color(red: 0.620, green: 0.360, blue: 1.000)
-    static let neonCyan = Color(red: 0.10, green: 0.92, blue: 1.00)
-    static let mint = Color(red: 0.150, green: 1.000, blue: 0.650)
-    static let coral = Color(red: 1.000, green: 0.250, blue: 0.450)
+    static let matte = Color.black
+    static let card = Color(white: 0.055)
+    static let hero = Color(white: 0.055)
+    static let violet = Color(white: 0.80)
+    static let neonCyan = Color(white: 0.80)
+    static let mint = Color(red: 0.30, green: 0.78, blue: 0.55)
+    static let coral = Color(red: 0.90, green: 0.32, blue: 0.36)
     static let ink = Color(red: 0.925, green: 0.925, blue: 0.960)
 }
 
@@ -68,17 +68,7 @@ enum LoanType: String, CaseIterable, Identifiable {
         }
     }
 
-    var tint: Color {
-        switch self {
-        case .personal: .violet
-        case .creditCard: Color(red: 0.95, green: 0.35, blue: 0.55)
-        case .home: .neonCyan
-        case .vehicle: Color(red: 1.0, green: 0.60, blue: 0.30)
-        case .gold: Color(red: 0.90, green: 0.75, blue: 0.40)
-        case .education: Color(red: 0.30, green: 0.80, blue: 0.90)
-        case .others: Color(red: 0.60, green: 0.60, blue: 0.72)
-        }
-    }
+    var tint: Color { Color(white: 0.78) }
 }
 
 @Model
