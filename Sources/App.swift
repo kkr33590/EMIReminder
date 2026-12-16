@@ -10,13 +10,6 @@ struct EMIReminderApp: App {
         if let url = Bundle.main.url(forResource: "ProductSans-BoldItalic", withExtension: "ttf") {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
-        if let title = UIFont(name: "ProductSans-BoldItalic", size: 18),
-           let large = UIFont(name: "ProductSans-BoldItalic", size: 34),
-           let tab = UIFont(name: "ProductSans-BoldItalic", size: 11) {
-            UINavigationBar.appearance().titleTextAttributes = [.font: title]
-            UINavigationBar.appearance().largeTitleTextAttributes = [.font: large]
-            UITabBarItem.appearance().setTitleTextAttributes([.font: tab], for: .normal)
-        }
     }
 
     var body: some Scene {
@@ -26,18 +19,19 @@ struct EMIReminderApp: App {
 }
 
 extension Color {
-    static let matte = Color.black
-    static let card = Color(white: 0.055)
-    static let hero = Color(white: 0.055)
-    static let violet = Color(white: 0.80)
-    static let neonCyan = Color(white: 0.80)
-    static let mint = Color(red: 0.30, green: 0.78, blue: 0.55)
-    static let coral = Color(red: 0.90, green: 0.32, blue: 0.36)
-    static let ink = Color(red: 0.925, green: 0.925, blue: 0.960)
+    static let matte = EMITheme.background
+    static let card = EMITheme.card
+    static let hero = Color(hex: 0x14352A)
+    static let violet = EMITheme.emerald
+    static let neonCyan = EMITheme.emerald
+    static let mint = EMITheme.paid
+    static let coral = EMITheme.overdue
+    static let gold = EMITheme.gold
+    static let ink = Color.white
 }
 
 extension Font {
-    static func brand(_ size: CGFloat) -> Font { .custom("ProductSans-BoldItalic", size: size * 0.86) }
+    static func brand(_ size: CGFloat) -> Font { .system(size: size * 0.92, weight: .bold, design: .rounded) }
 }
 
 enum LoanType: String, CaseIterable, Identifiable {
@@ -68,7 +62,7 @@ enum LoanType: String, CaseIterable, Identifiable {
         }
     }
 
-    var tint: Color { Color(white: 0.78) }
+    var tint: Color { EMITheme.emerald }
 }
 
 @Model
