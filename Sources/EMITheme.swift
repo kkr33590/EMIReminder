@@ -22,9 +22,9 @@ enum EMITheme {
     static let cardStroke      = Color.white.opacity(0.07)
 
     // Brand — emerald = paid, safe, on track.
-    static let emerald         = Color(hex: 0x2EE6A8)
-    static let emeraldDeep     = Color(hex: 0x0E9F6E)
-    static let emeraldSoft     = Color(hex: 0x2EE6A8).opacity(0.14)
+    static let emerald         = Color(hex: 0x8FDCBD)
+    static let emeraldDeep     = Color(hex: 0x5FAE90)
+    static let emeraldSoft     = Color(hex: 0x8FDCBD).opacity(0.14)
 
     // Accent — warm gold for "due soon" and highlights.
     // Use sparingly: one gold element per screen is enough.
@@ -46,7 +46,7 @@ enum EMITheme {
 
     /// Hero card / primary button gradient.
     static let heroGradient = LinearGradient(
-        colors: [Color(hex: 0x14352A), Color(hex: 0x0B1F19), card],
+        colors: [Color(hex: 0x1B2A24), Color(hex: 0x111915), card],
         startPoint: .topLeading,
         endPoint: .bottomTrailing
     )
@@ -114,7 +114,7 @@ struct EMIBackground: View {
         ZStack {
             EMITheme.background
             RadialGradient(
-                colors: [EMITheme.emerald.opacity(0.13), .clear],
+                colors: [EMITheme.emerald.opacity(0.06), .clear],
                 center: .top,
                 startRadius: 0,
                 endRadius: 420
