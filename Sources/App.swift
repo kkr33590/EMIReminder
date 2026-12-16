@@ -21,7 +21,7 @@ struct EMIReminderApp: App {
 extension Color {
     static let matte = EMITheme.background
     static let card = EMITheme.card
-    static let hero = Color(hex: 0x14352A)
+    static let hero = Color(hex: 0x1B2A24)
     static let violet = EMITheme.emerald
     static let neonCyan = EMITheme.emerald
     static let mint = EMITheme.paid
