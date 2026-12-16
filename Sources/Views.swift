@@ -33,8 +33,9 @@ extension View {
     func panel() -> some View {
         padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.card, in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.black, lineWidth: 1.5))
+            .background(EMITheme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(EMITheme.cardStroke, lineWidth: 1))
+            .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 8)
     }
 }
 
@@ -97,7 +98,7 @@ struct RootView: View {
         }
         .frame(width: 236)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.black, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(EMITheme.cardStroke, lineWidth: 1))
         .padding(.bottom, 84)
         .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
     }
@@ -200,11 +201,9 @@ struct HomeView: View {
                         EMICard(emi: emi)
                     }
                     Button { onAdd() } label: {
-                        Label("Add New Loan", systemImage: "bolt.fill").font(.brand(18))
-                            .frame(maxWidth: .infinity).padding(.vertical, 12)
-                            .glassBackground(Capsule(), tint: .violet)
+                        Label("Add New Loan", systemImage: "bolt.fill")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(EMIPrimaryButtonStyle())
                 }
                 .padding(16)
             }
@@ -220,7 +219,7 @@ struct HomeView: View {
         return .violet
     }
 
-    private var backdrop: some View { Color.black.ignoresSafeArea() }
+    private var backdrop: some View { EMIBackground() }
 
     private var alerts: Int {
         emis.filter { $0.isOverdue || ($0.upcomingDate.map { $0.timeIntervalSinceNow < 3 * 86400 } ?? false) }.count
@@ -233,7 +232,7 @@ struct HomeView: View {
                 .background(Color.violet.opacity(0.16), in: RoundedRectangle(cornerRadius: 18))
             VStack(alignment: .leading, spacing: 3) {
                 (Text("EMI ") + Text("Reminder").foregroundStyle(Color.violet)).font(.brand(26))
-                Text("Track • Pay • Stay on Track").font(.brand(13)).foregroundStyle(.secondary)
+                Text("Track • Pay • Stay on Track").font(EMITheme.tagline).foregroundStyle(.secondary)
             }
             Spacer()
             Image(systemName: "bell").font(.title3)
@@ -274,7 +273,7 @@ struct HomeView: View {
             HStack {
                 stat("Paid", s.paid, .mint, "checkmark.circle.fill")
                 Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 48)
-                stat("Pending", s.month - s.paid, .violet, "clock.fill")
+                stat("Pending", s.month - s.paid, .gold, "clock.fill")
                 Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 48)
                 stat("Overdue", s.overdue, .coral, "exclamationmark.circle.fill")
             }
@@ -291,9 +290,9 @@ struct HomeView: View {
             .background(Color.white.opacity(0.06), in: Capsule())
         }
         .padding(14)
-        .background(LinearGradient(colors: [Color.hero, Color.card], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 26))
-        .neonBorder(radius: 26, animated: effects)
+        .background(EMITheme.heroGradient, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(EMITheme.emerald.opacity(0.18), lineWidth: 1))
+        .shadow(color: EMITheme.emeraldDeep.opacity(0.18), radius: 24, x: 0, y: 12)
 
         card
     }
@@ -338,7 +337,6 @@ struct EMICard: View {
             actions
         }
         .panel()
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.black, lineWidth: 1.5))
         .contextMenu {
             Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
         }
@@ -395,9 +393,9 @@ struct EMICard: View {
 
     private var loanHeader: some View {
         HStack(spacing: 14) {
-            Image(systemName: emi.kind.icon).font(.title2).foregroundStyle(.white)
+            Image(systemName: emi.kind.icon).font(.title2).foregroundStyle(Color.violet)
                 .frame(width: 44, height: 44)
-                .background(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.09)],
+                .background(LinearGradient(colors: [Color(hex: 0x14352A), Color(hex: 0x0B1F19)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 18))
             VStack(alignment: .leading, spacing: 4) {
@@ -425,7 +423,7 @@ struct EMICard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 20))
             } else {
                 RoundedRectangle(cornerRadius: 20)
-                    .fill(LinearGradient(colors: [Color(white: 0.16), Color.black],
+                    .fill(LinearGradient(colors: [Color(hex: 0x14352A), EMITheme.background],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
             }
             VStack(alignment: .leading) {
@@ -536,9 +534,9 @@ struct DetailView: View {
     private var header: some View {
         let tone = emi.isOverdue ? Color.coral : Color.mint
         return HStack(spacing: 14) {
-            Image(systemName: emi.kind.icon).font(.title).foregroundStyle(.white)
+            Image(systemName: emi.kind.icon).font(.title).foregroundStyle(Color.violet)
                 .frame(width: 50, height: 50)
-                .background(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.09)],
+                .background(LinearGradient(colors: [Color(hex: 0x14352A), Color(hex: 0x0B1F19)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 20))
             VStack(alignment: .leading, spacing: 4) {
