@@ -3,19 +3,20 @@ import SwiftUI
 struct NeonBar: View {
     var value: Double
     var colors: [Color] = []
-    var height: CGFloat = 7
+    var height: CGFloat = 8
 
     var body: some View {
         let ratio = min(max(value, 0), 1)
-        Capsule().fill(Color.white.opacity(0.08)).frame(height: height)
+        let tint = colors.first ?? EMITheme.emerald
+        Capsule().fill(Color.white.opacity(0.10)).frame(height: height)
             .overlay(alignment: .leading) {
                 GeometryReader { g in
                     Capsule()
-                        .fill(Color(white: 0.72))
+                        .fill(LinearGradient(colors: [tint, tint.opacity(0.75)], startPoint: .leading, endPoint: .trailing))
                         .frame(width: ratio > 0 ? max(g.size.width * ratio, height) : 0, height: height)
                 }
             }
-            .animation(.spring(duration: 0.6), value: ratio)
+            .animation(.spring(response: 0.5, dampingFraction: 0.85), value: ratio)
     }
 }
 
@@ -23,7 +24,7 @@ struct NeonBorder: ViewModifier {
     var radius: CGFloat
 
     func body(content: Content) -> some View {
-        content.overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.black, lineWidth: 2))
+        content.overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(EMITheme.cardStroke, lineWidth: 1))
     }
 }
 
