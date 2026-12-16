@@ -12,7 +12,7 @@ extension View {
     @ViewBuilder
     func glassBackground<S: Shape>(_ shape: S, tint: Color? = nil) -> some View {
         if #available(iOS 26.0, *) {
-            let glass = tint.map { Glass.regular.tint($0.opacity(0.45)).interactive() } ?? Glass.regular.interactive()
+            let glass = tint.map { Glass.regular.tint($0.opacity(0.22)).interactive() } ?? Glass.regular.interactive()
             self.glassEffect(glass, in: shape)
         } else {
             self.background(.ultraThinMaterial, in: shape)
@@ -292,7 +292,7 @@ struct HomeView: View {
         .padding(14)
         .background(EMITheme.heroGradient, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(EMITheme.emerald.opacity(0.18), lineWidth: 1))
-        .shadow(color: EMITheme.emeraldDeep.opacity(0.18), radius: 24, x: 0, y: 12)
+        .shadow(color: EMITheme.emeraldDeep.opacity(0.08), radius: 24, x: 0, y: 12)
 
         card
     }
@@ -395,7 +395,7 @@ struct EMICard: View {
         HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title2).foregroundStyle(Color.violet)
                 .frame(width: 44, height: 44)
-                .background(LinearGradient(colors: [Color(hex: 0x14352A), Color(hex: 0x0B1F19)],
+                .background(LinearGradient(colors: [Color(hex: 0x1B2A24), Color(hex: 0x111915)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 18))
             VStack(alignment: .leading, spacing: 4) {
@@ -423,7 +423,7 @@ struct EMICard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 20))
             } else {
                 RoundedRectangle(cornerRadius: 20)
-                    .fill(LinearGradient(colors: [Color(hex: 0x14352A), EMITheme.background],
+                    .fill(LinearGradient(colors: [Color(hex: 0x1B2A24), EMITheme.background],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
             }
             VStack(alignment: .leading) {
@@ -536,7 +536,7 @@ struct DetailView: View {
         return HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title).foregroundStyle(Color.violet)
                 .frame(width: 50, height: 50)
-                .background(LinearGradient(colors: [Color(hex: 0x14352A), Color(hex: 0x0B1F19)],
+                .background(LinearGradient(colors: [Color(hex: 0x1B2A24), Color(hex: 0x111915)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 20))
             VStack(alignment: .leading, spacing: 4) {
