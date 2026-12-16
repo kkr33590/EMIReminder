@@ -105,7 +105,7 @@ struct ReportsView: View {
                                 SectorMark(angle: .value("Paid", paid), innerRadius: .ratio(0.62), angularInset: 2)
                                     .foregroundStyle(Color.mint)
                                 SectorMark(angle: .value("Pending", max(pending, 0)), innerRadius: .ratio(0.62), angularInset: 2)
-                                    .foregroundStyle(Color.violet)
+                                    .foregroundStyle(Color.gold)
                                 SectorMark(angle: .value("Overdue", overdue), innerRadius: .ratio(0.62), angularInset: 2)
                                     .foregroundStyle(Color.coral)
                             }
@@ -113,7 +113,7 @@ struct ReportsView: View {
                             .shadow(color: Color.violet.opacity(0.55), radius: 8)
                             VStack(alignment: .leading, spacing: 12) {
                                 legend("Paid", paid, .mint)
-                                legend("Pending", max(pending, 0), .violet)
+                                legend("Pending", max(pending, 0), .gold)
                                 legend("Overdue", overdue, .coral)
                             }
                         }
