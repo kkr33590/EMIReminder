@@ -81,7 +81,7 @@ struct ReportsView: View {
                         if let sel = selected,
                            let m = data.first(where: { Calendar.current.isDate($0.id, equalTo: sel, toGranularity: .month) }) {
                             RuleMark(x: .value("Month", m.id, unit: .month))
-                                .foregroundStyle(Color.white.opacity(0.25))
+                                .foregroundStyle(Color.soft(0.25))
                                 .annotation(position: .top) {
                                     Text(rupees(m.total)).font(.brand(13)).padding(6)
                                         .background(Color.card, in: RoundedRectangle(cornerRadius: 8))
