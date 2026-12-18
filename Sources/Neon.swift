@@ -7,8 +7,8 @@ struct NeonBar: View {
 
     var body: some View {
         let ratio = min(max(value, 0), 1)
-        let tint = colors.first ?? EMITheme.emerald
-        Capsule().fill(Color.white.opacity(0.10)).frame(height: height)
+        let tint = colors.first ?? Color.violet
+        Capsule().fill(Color.soft(0.10)).frame(height: height)
             .overlay(alignment: .leading) {
                 GeometryReader { g in
                     Capsule()
@@ -24,7 +24,7 @@ struct NeonBorder: ViewModifier {
     var radius: CGFloat
 
     func body(content: Content) -> some View {
-        content.overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(EMITheme.cardStroke, lineWidth: 1))
+        content.overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.stroke, lineWidth: 1))
     }
 }
 
