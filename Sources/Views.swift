@@ -33,8 +33,8 @@ extension View {
     func panel() -> some View {
         padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(EMITheme.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(EMITheme.cardStroke, lineWidth: 1))
+            .background(Color.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.stroke, lineWidth: 1))
             .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 8)
     }
 }
@@ -58,7 +58,7 @@ struct RootView: View {
     private var bar: some View {
         HStack(spacing: 0) {
             tabItem(.home, "house.fill", "Home")
-            tabItem(.reports, "chart.bar.fill", "Reports")
+            tabItem(.reports, "chart.bar.fill", "Insights")
             Button { withAnimation(.spring(duration: 0.3)) { showMenu.toggle() } } label: {
                 Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(.white)
                     .rotationEffect(.degrees(showMenu ? 45 : 0))
@@ -93,12 +93,12 @@ struct RootView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if index < kinds.count - 1 { Divider().overlay(Color.white.opacity(0.08)) }
+                if index < kinds.count - 1 { Divider().overlay(Color.soft(0.08)) }
             }
         }
         .frame(width: 236)
         .background(Color.card, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(EMITheme.cardStroke, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.stroke, lineWidth: 1))
         .padding(.bottom, 84)
         .transition(.scale(scale: 0.85, anchor: .bottom).combined(with: .opacity))
     }
@@ -193,6 +193,7 @@ struct HomeView: View {
                 VStack(spacing: 8) {
                     header
                     hero
+                    tiles
                     loansHeader
                     if emis.isEmpty {
                         Text("Tap + to add your first EMI").foregroundStyle(.secondary).padding(40)
@@ -203,7 +204,7 @@ struct HomeView: View {
                     Button { onAdd() } label: {
                         Label("Add New Loan", systemImage: "bolt.fill")
                     }
-                    .buttonStyle(EMIPrimaryButtonStyle())
+                    .buttonStyle(AppButtonStyle())
                 }
                 .padding(16)
             }
@@ -219,7 +220,7 @@ struct HomeView: View {
         return .violet
     }
 
-    private var backdrop: some View { EMIBackground() }
+    private var backdrop: some View { Color.matte.ignoresSafeArea() }
 
     private var alerts: Int {
         emis.filter { $0.isOverdue || ($0.upcomingDate.map { $0.timeIntervalSinceNow < 3 * 86400 } ?? false) }.count
@@ -257,53 +258,72 @@ struct HomeView: View {
         .padding(.top, 6)
     }
 
-    @ViewBuilder private var hero: some View {
+    private var hero: some View {
         let s = stats
         let ratio = s.month > 0 ? s.paid / s.month : 0
-        let card = VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Total EMI this month").font(.brand(15)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Total EMI this month").font(.brand(14)).foregroundStyle(.secondary)
                     Text(rupees(s.month)).font(.brand(36)).lineLimit(1).minimumScaleFactor(0.6)
-                    NeonBar(value: ratio)
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "calendar.badge.clock").font(.system(size: 42)).foregroundStyle(Color.violet)
-            }
-            HStack {
-                stat("Paid", s.paid, .mint, "checkmark.circle.fill")
-                Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 48)
-                stat("Pending", s.month - s.paid, .gold, "clock.fill")
-                Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 48)
-                stat("Overdue", s.overdue, .coral, "exclamationmark.circle.fill")
-            }
-            .padding(.vertical, 14)
-            .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 18))
-            HStack {
-                Image(systemName: "scalemass.fill")
-                Text("Total Loan Balance").foregroundStyle(.secondary)
                 Spacer()
-                Text(rupees(s.balance)).font(.brand(17))
+                Image(systemName: "calendar.badge.clock").font(.system(size: 44)).foregroundStyle(Color.violet.opacity(0.85))
             }
-            .font(.brand(14))
-            .padding(14)
-            .background(Color.white.opacity(0.06), in: Capsule())
+            NeonBar(value: ratio, height: 8)
+            HStack(spacing: 10) {
+                chip("Paid", s.paid, "checkmark")
+                chip("Pending", max(s.month - s.paid, 0), "clock")
+            }
         }
-        .padding(14)
-        .background(EMITheme.heroGradient, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).stroke(EMITheme.emerald.opacity(0.18), lineWidth: 1))
-        .shadow(color: EMITheme.emeraldDeep.opacity(0.08), radius: 24, x: 0, y: 12)
-
-        card
+        .padding(16)
+        .background(LinearGradient(colors: [Color.hero, Color.heroEnd], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 28, style: .continuous))
     }
 
-    private func stat(_ title: String, _ value: Double, _ color: Color, _ icon: String) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon).font(.title2).foregroundStyle(color)
-            Text(title).font(.brand(14)).foregroundStyle(color)
-            Text(rupees(value)).font(.brand(16))
+    private func chip(_ title: String, _ value: Double, _ icon: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).font(.caption.weight(.bold))
+                .frame(width: 26, height: 26).background(Color.violet.opacity(0.15), in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.brand(11)).foregroundStyle(.secondary)
+                Text(rupees(value)).font(.brand(15))
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
+        .padding(10)
+        .background(Color.card.opacity(0.6), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    private func tile<C: View>(_ color: Color, @ViewBuilder _ content: () -> C) -> some View {
+        content()
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            .padding(14)
+            .background(color, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    private var tiles: some View {
+        let s = stats
+        let next = emis.compactMap { e in e.upcomingDate.map { (emi: e, date: $0) } }
+            .min(by: { $0.date < $1.date })
+        return HStack(spacing: 10) {
+            tile(Color.blueTile) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Loan balance", systemImage: "scalemass.fill").font(.brand(12)).foregroundStyle(.secondary)
+                    Text(rupees(s.balance)).font(.brand(20)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(s.overdue > 0 ? "Overdue \(rupees(s.overdue))" : "No overdue")
+                        .font(.brand(12)).foregroundStyle(s.overdue > 0 ? Color.coral : Color.mint)
+                }
+            }
+            tile(Color.peachTile) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Next EMI", systemImage: "calendar").font(.brand(12)).foregroundStyle(.secondary)
+                    Text(next?.emi.name ?? "None").font(.brand(16)).lineLimit(1)
+                    Text(next.map { day($0.date) } ?? "-").font(.brand(12)).foregroundStyle(.secondary)
+                    Text(next.map { rupees($0.emi.amount) } ?? "").font(.brand(15))
+                }
+            }
+        }
     }
 }
 
@@ -395,7 +415,7 @@ struct EMICard: View {
         HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title2).foregroundStyle(Color.violet)
                 .frame(width: 44, height: 44)
-                .background(LinearGradient(colors: [Color(hex: 0x1B2A24), Color(hex: 0x111915)],
+                .background(LinearGradient(colors: [Color.tileA, Color.tileB],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 18))
             VStack(alignment: .leading, spacing: 4) {
@@ -423,7 +443,7 @@ struct EMICard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 20))
             } else {
                 RoundedRectangle(cornerRadius: 20)
-                    .fill(LinearGradient(colors: [Color(hex: 0x1B2A24), EMITheme.background],
+                    .fill(LinearGradient(colors: [Color.tileA, Color.tileB],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
             }
             VStack(alignment: .leading) {
@@ -449,6 +469,7 @@ struct EMICard: View {
                 }
             }
             .padding(16)
+            .foregroundStyle(emi.cardImage != nil ? Color.white : Color.ink)
         }
         .frame(height: 150)
     }
@@ -536,7 +557,7 @@ struct DetailView: View {
         return HStack(spacing: 14) {
             Image(systemName: emi.kind.icon).font(.title).foregroundStyle(Color.violet)
                 .frame(width: 50, height: 50)
-                .background(LinearGradient(colors: [Color(hex: 0x1B2A24), Color(hex: 0x111915)],
+                .background(LinearGradient(colors: [Color.tileA, Color.tileB],
                                            startPoint: .topLeading, endPoint: .bottomTrailing),
                             in: RoundedRectangle(cornerRadius: 20))
             VStack(alignment: .leading, spacing: 4) {
@@ -569,7 +590,7 @@ struct DetailView: View {
         let ratio = Double(emi.paid.count) / Double(max(emi.months, 1))
         return HStack(spacing: 18) {
             ZStack {
-                Circle().stroke(Color.white.opacity(0.1), lineWidth: 10)
+                Circle().stroke(Color.soft(0.1), lineWidth: 10)
                 Circle().trim(from: 0, to: ratio)
                     .stroke(LinearGradient(colors: [Color.neonCyan, Color.violet], startPoint: .top, endPoint: .bottom),
                             style: StrokeStyle(lineWidth: 10, lineCap: .round))
@@ -791,7 +812,7 @@ struct Badge: View {
         Image(systemName: icon)
             .font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(white: 0.85))
             .frame(width: 30, height: 30)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            .background(Color.soft(0.08), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -805,6 +826,7 @@ struct SettingsView: View {
     @AppStorage("remind1") private var r1 = false
     @AppStorage("remind0") private var r0 = true
     @AppStorage("notifications") private var notif = true
+    @AppStorage("appearance") private var appearance = "light"
     @Query private var emis: [EMI]
     @State private var exporting = false
     @State private var importing = false
@@ -880,6 +902,11 @@ struct SettingsView: View {
                 .listRowBackground(Color.card)
 
                 Section("Appearance") {
+                    Picker(selection: $appearance) {
+                        Text("Light").tag("light")
+                        Text("Dark").tag("dark")
+                        Text("System").tag("system")
+                    } label: { row("Theme", "circle.lefthalf.filled", .gray) }
                     Toggle(isOn: $aurora) { row("Aurora Effects", "sparkles", .pink) }
                 }
                 .listRowBackground(Color.card)
