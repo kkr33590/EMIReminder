@@ -13,21 +13,21 @@ struct EMIReminderApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { RootView().environment(\.font, .brand(17)).preferredColorScheme(.dark).dynamicTypeSize(.xSmall).foregroundStyle(Color.ink).tint(.violet) }
+        WindowGroup { ThemedRoot() }
             .modelContainer(for: EMI.self)
     }
 }
 
 extension Color {
-    static let matte = EMITheme.background
-    static let card = EMITheme.card
-    static let hero = Color(hex: 0x1B2A24)
-    static let violet = EMITheme.emerald
-    static let neonCyan = EMITheme.emerald
-    static let mint = EMITheme.paid
-    static let coral = EMITheme.overdue
-    static let gold = EMITheme.gold
-    static let ink = Color.white
+    static let matte = adaptive(light: 0xF6F7F4, dark: 0x050807)
+    static let card = adaptive(light: 0xFFFFFF, dark: 0x121614)
+    static let hero = adaptive(light: 0xC9EBB5, dark: 0x1B2A24)
+    static let violet = adaptive(light: 0x0F2A20, dark: 0x8FDCBD)
+    static let neonCyan = Color.violet
+    static let mint = adaptive(light: 0x2E9E6B, dark: 0x8FDCBD)
+    static let coral = adaptive(light: 0xE5484D, dark: 0xFF5A66)
+    static let gold = adaptive(light: 0xC98A1B, dark: 0xF5C66B)
+    static let ink = adaptive(light: 0x0D1B14, dark: 0xFFFFFF)
 }
 
 extension Font {
